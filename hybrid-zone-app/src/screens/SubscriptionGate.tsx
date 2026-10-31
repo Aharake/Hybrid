@@ -101,6 +101,7 @@ export function SubscriptionGate() {
           <PrimaryButton label={unverified ? 'Try again' : 'See plans'} onPress={unverified ? handleRetry : handlePlans} />
         )}
 
+        {!unverified && <Text style={styles.hint}>Already subscribed? Tap Restore purchase to get your plan back.</Text>}
         <Pressable style={styles.linkRow} onPress={redeemPromoCode} hitSlop={8}>
           <Text style={styles.link}>Have a promo code?</Text>
         </Pressable>
@@ -143,6 +144,7 @@ const styles = StyleSheet.create({
   featureText: { fontFamily: fonts.semiBold, fontSize: 14.5, color: colors.text },
   footer: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 16 },
   busy: { paddingVertical: 18, alignItems: 'center' },
+  hint: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textDimmer, textAlign: 'center', marginTop: 14 },
   linkRow: { alignItems: 'center', marginTop: 14 },
   link: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.textDim, textDecorationLine: 'underline' },
   fine: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textDimmer, textAlign: 'center', lineHeight: 17, marginTop: 12 },

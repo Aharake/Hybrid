@@ -74,6 +74,7 @@ export function PaywallScreen() {
 
           {isRevenueCatConfigured && (
             <>
+              <Text style={styles.hint}>Already subscribed? Tap Restore purchase to get your plan back.</Text>
               <Pressable style={styles.linkRow} onPress={redeemPromoCode} hitSlop={8}>
                 <Text style={styles.link}>Have a promo code?</Text>
               </Pressable>
@@ -136,6 +137,7 @@ const styles = StyleSheet.create({
   busy: { paddingVertical: 18, alignItems: 'center' },
   fine: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textDimmer, textAlign: 'center', lineHeight: 17, marginTop: 12 },
   finelink: { color: colors.textDim, textDecorationLine: 'underline' },
+  hint: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textDimmer, textAlign: 'center', marginTop: 14 },
   linkRow: { alignItems: 'center', marginTop: 16 },
   link: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.textDim, textDecorationLine: 'underline' },
 });
