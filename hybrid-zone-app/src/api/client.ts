@@ -18,12 +18,13 @@ export async function clearStoredToken(): Promise<void> {
 
 // Thin fetch wrapper: resolves relative paths against the API, attaches the
 // stored bearer token (Better Auth's `bearer` plugin — React Native has no
-// cookie jar, so cookie-based sessions don't work here), and always sets
-// Content-Type for JSON bodies.
+// cookie jar, so cookie-based sessions don't work here), and sets Content-Type
+// for JSON bodies. A request without a body (a DELETE, say) must not claim to be
+// JSON — the server rejects an empty "application/json" body.
 export async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const token = await getStoredToken();
   const headers = new Headers(options.headers);
-  headers.set('Content-Type', 'application/json');
+  if (options.body != null) headers.set('Content-Type', 'application/json');
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }

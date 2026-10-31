@@ -22,7 +22,25 @@ const FEATURES = [
 export function SubscriptionGate() {
   const { presentPaywall, restore, redeemPromoCode, refreshCustomerInfo, customerInfo } = useSubscriptionStore();
   const signOut = useAuthStore((s) => s.signOut);
+  const deleteAccount = useAuthStore((s) => s.deleteAccount);
   const [busy, setBusy] = useState(false);
+
+  // Account deletion has to work even when there's no subscription, so it lives
+  // here too and not only in Profile (which a non-subscriber can't reach).
+  const confirmDelete = () => {
+    Alert.alert('Delete your account?', "This permanently deletes your program, workout history, run history and account data. This can't be undone.", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete Account',
+        style: 'destructive',
+        onPress: async () => {
+          const result = await deleteAccount();
+          if (!result.ok) Alert.alert("Couldn't delete account", result.error ?? 'Please try again.');
+          else Alert.alert('Account deleted', 'Your account and data have been permanently deleted.');
+        },
+      },
+    ]);
+  };
 
   // No customer info at all means the lookup itself failed (offline / API
   // hiccup) — a different situation from "you don't have a subscription".
@@ -92,6 +110,9 @@ export function SubscriptionGate() {
         <Pressable style={styles.linkRow} onPress={() => signOut()} hitSlop={8}>
           <Text style={styles.link}>Sign out</Text>
         </Pressable>
+        <Pressable style={styles.linkRow} onPress={confirmDelete} hitSlop={8}>
+          <Text style={styles.link}>Delete account</Text>
+        </Pressable>
 
         <Text style={styles.fine}>
           Hyvo Pro is an auto-renewing subscription. Payment is charged to your {STORE_ACCOUNT} at confirmation and renews
@@ -105,10 +126,6 @@ export function SubscriptionGate() {
           {'  ·  '}
           <Text style={styles.finelink} onPress={() => Linking.openURL(`${API_BASE_URL}/privacy`)}>
             Privacy Policy
-          </Text>
-          {'  ·  '}
-          <Text style={styles.finelink} onPress={() => Linking.openURL(`${API_BASE_URL}/delete-account`)}>
-            Delete account
           </Text>
         </Text>
       </View>

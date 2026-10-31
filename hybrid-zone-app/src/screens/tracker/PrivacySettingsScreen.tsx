@@ -22,8 +22,11 @@ export function PrivacySettingsScreen() {
     setDeleting(false);
     if (!result.ok) {
       Alert.alert("Couldn't delete account", result.error ?? 'Please try again.');
+      return;
     }
-    // On success the app navigates away on its own (signed-out phase change).
+    // The app navigates away on its own (signed-out phase change); this
+    // confirms that it worked.
+    Alert.alert('Account deleted', 'Your account and data have been permanently deleted.');
   };
 
   const confirmDelete = () => {
