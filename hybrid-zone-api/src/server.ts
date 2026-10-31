@@ -15,6 +15,19 @@ import { revenueCatWebhookRoutes } from './routes/revenueCatWebhook.js';
 
 const app = Fastify({ logger: true });
 
+// The app's HTTP client labels every request "application/json", including
+// ones that carry no body (DELETE, sign-out). Fastify and Better Auth both answer
+// an empty "JSON" body with a 400, which broke deleting an account, a workout or
+// a run, and signing out on the server. A request with no body has nothing to
+// parse, so drop the label before parsing starts.
+app.addHook('onRequest', async (request) => {
+  if (request.method === 'GET' || request.method === 'HEAD') return;
+  if (!request.headers['content-type']) return;
+  const length = request.headers['content-length'];
+  const hasBody = length !== undefined ? length !== '0' : request.headers['transfer-encoding'] !== undefined;
+  if (!hasBody) delete request.headers['content-type'];
+});
+
 const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
