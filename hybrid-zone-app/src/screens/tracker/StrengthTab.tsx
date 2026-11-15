@@ -73,6 +73,9 @@ export function StrengthTab() {
           <View style={styles.rowBetween}>
             <Text style={typography.sectionTitle}>This Week's Program</Text>
             <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Text style={styles.link} onPress={() => navigation.navigate('Progress')}>
+                Progress
+              </Text>
               <Text style={styles.link} onPress={() => navigation.navigate('AnalyticsHub')}>
                 Analytics
               </Text>

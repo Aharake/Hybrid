@@ -10,10 +10,12 @@ export type TrackerStackParamList = {
   RunningTab: undefined;
   ViewAllOverview: undefined;
   AllActivities: undefined;
+  ActivityCalendar: undefined;
   AccountTab: undefined;
   CustomWorkout: undefined;
   ProgramEditor: undefined;
   AnalyticsHub: undefined;
+  Progress: undefined;
   AchievementsHub: undefined;
   HelpSupport: undefined;
   About: undefined;

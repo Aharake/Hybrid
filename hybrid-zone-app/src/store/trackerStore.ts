@@ -17,7 +17,7 @@ import { getPreferences, savePreferences, type AppSettings } from '@/api/prefere
 import { getRunActivities, saveRunActivity, deleteRunActivity, type RunActivityResponse } from '@/api/runActivities';
 import { saveCustomExercise, getCustomExercises } from '@/api/customExercises';
 import { vibrateRestOver, scheduleRestOver, cancelRestOver } from '@/engine/restAlert';
-import { EXERCISE_POOL, MuscleGroupKey, deriveMuscleGroups } from '@/engine/exerciseLibrary';
+import { EXERCISE_POOL, MuscleGroupKey, deriveMuscleGroups, groupOfExercise } from '@/engine/exerciseLibrary';
 import {
   ActivityItem,
   ActivityType,
@@ -1398,9 +1398,11 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     if (!ctx) return;
     set((s) => {
       const session = s.sessions[ctx.sessionKey];
-      const exercises = session.exercises.map((e) => (e.id === ctx.exId ? { ...e, name: newName, previous: null } : e));
+      // A swap can change the muscle group (a custom exercise swapped for a library
+      // one), so the group follows the new exercise and the tags are recomputed.
+      const exercises = session.exercises.map((e) => (e.id === ctx.exId ? { ...e, name: newName, group: groupOfExercise(newName) ?? e.group, previous: null } : e));
       return {
-        sessions: { ...s.sessions, [ctx.sessionKey]: { ...session, exercises } },
+        sessions: { ...s.sessions, [ctx.sessionKey]: { ...session, exercises, muscleGroups: deriveMuscleGroups(exercises) } },
         sets: { ...s.sets, [ctx.exId]: [] }, // logged sets belonged to the exercise that was just swapped out
         swapContext: null,
       };
@@ -1414,7 +1416,9 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       const sets = { ...s.sets };
       delete sets[exId];
       return {
-        sessions: { ...s.sessions, [sessionKey]: { ...session, exercises } },
+        // The muscle tags are recomputed from what's left, so removing the last leg
+        // exercise also removes the "Legs" tag.
+        sessions: { ...s.sessions, [sessionKey]: { ...session, exercises, muscleGroups: deriveMuscleGroups(exercises) } },
         sets,
         expandedExercises: s.expandedExercises.filter((id) => id !== exId),
       };
@@ -1435,7 +1439,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       const session = s.sessions[sessionKey];
       const exercises = [...session.exercises, { id: newId, name, group, sets: 3, previous: null }];
       return {
-        sessions: { ...s.sessions, [sessionKey]: { ...session, exercises } },
+        sessions: { ...s.sessions, [sessionKey]: { ...session, exercises, muscleGroups: deriveMuscleGroups(exercises) } },
         customExerciseCounter: s.customExerciseCounter + 1,
         // Only reset the search box, not `addExerciseFor` — closing the sheet
         // after every single pick meant re-opening "Add Exercise" from

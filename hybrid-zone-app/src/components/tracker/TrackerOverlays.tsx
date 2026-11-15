@@ -6,6 +6,8 @@ import { WorkoutSummaryOverlay } from './WorkoutSummaryOverlay';
 import { HealthConnectPrompt } from './HealthConnectPrompt';
 import { AchievementPopup } from './AchievementPopup';
 import { GoalSetupSheet } from './GoalSetupSheet';
+import { WorkoutClock } from './WorkoutClock';
+import { AppTutorial } from './AppTutorial';
 
 // The "+" button lives on every tab-bar screen and can start a run or a
 // workout from anywhere, so these are mounted once above the whole stack —
@@ -13,6 +15,7 @@ import { GoalSetupSheet } from './GoalSetupSheet';
 export function TrackerOverlays() {
   return (
     <>
+      <WorkoutClock />
       <NewSessionSheet />
       <RunTrackerOverlay />
       <RunSetupSheet />
@@ -20,6 +23,7 @@ export function TrackerOverlays() {
       <HealthConnectPrompt />
       <AchievementPopup />
       <GoalSetupSheet />
+      <AppTutorial />
     </>
   );
 }

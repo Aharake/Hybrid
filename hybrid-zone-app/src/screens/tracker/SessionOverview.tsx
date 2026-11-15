@@ -8,7 +8,7 @@ import { WorkoutTimerBlock } from '@/components/tracker/WorkoutTimerBlock';
 import { SwapExerciseSheet } from '@/components/tracker/SwapExerciseSheet';
 import { AddExerciseSheet } from '@/components/tracker/AddExerciseSheet';
 import { Sheet } from '@/components/tracker/Sheet';
-import { BarbellIcon, TrChartIcon, TrCheckIcon, TrChevLeftIcon, TrChevRightIcon, TrClockIcon, TrPlayIcon, TrPlusIcon, TrStrengthIcon, TrSwapIcon, TrTrashIcon } from '@/icons';
+import { BarbellIcon, TrChartIcon, TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrChevRightIcon, TrClockIcon, TrPlayIcon, TrPlusIcon, TrStrengthIcon, TrSwapIcon, TrTrashIcon } from '@/icons';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { getTodayFull } from '@/engine/calendar';
 import { useTrackerStore, SessionExercise } from '@/store/trackerStore';
@@ -48,6 +48,11 @@ export function SessionOverview() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
+
+  const minimize = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.reset({ index: 0, routes: [{ name: 'StrengthTab' }] });
+  };
 
   const openRename = () => {
     setNameDraft(activeSessionKey);
@@ -154,9 +159,15 @@ export function SessionOverview() {
       <View style={styles.topRow}>
         {workout.active ? (
           <>
-            <Pressable onPress={handleCancel} disabled={finishing}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
+            <View style={styles.topLeft}>
+              {/* Minimise: the workout keeps running (timers, sets) and shows as a bar above the tab bar. */}
+              <Pressable style={styles.iconBtnRound} onPress={minimize} accessibilityRole="button" accessibilityLabel="Minimise workout">
+                <TrChevDownIcon size={16} color={colors.text} />
+              </Pressable>
+              <Pressable onPress={handleCancel} disabled={finishing}>
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+            </View>
             <Pressable style={styles.finishBtn} onPress={handleFinish} disabled={finishing}>
               {finishing ? (
                 <ActivityIndicator size="small" color={colors.bg} />
@@ -207,6 +218,7 @@ export function SessionOverview() {
           {sess.exercises.map((ex) => {
             const isExpanded = expandedExercises.includes(ex.id);
             const rows = sets[ex.id] || [];
+            const lastTime = previousSets[ex.name.toLowerCase()];
             return (
               <Animated.View key={ex.id} style={styles.exWrap} layout={LinearTransition.duration(220)}>
                 <Pressable style={styles.exPill} onPress={() => toggleExpandExercise(ex.id)}>
@@ -272,7 +284,9 @@ export function SessionOverview() {
                           </View>
                         </View>
                         {rows.map((row, i) => {
-                          const prev = previousSets[ex.name.toLowerCase()]?.sets[i];
+                          // Set N shows what set N was last time; past the number of sets done
+                          // last time, it shows last time's final set rather than a dash.
+                          const prev = lastTime ? (lastTime.sets[i] ?? lastTime.sets[lastTime.sets.length - 1]) : undefined;
                           const prevText = prev
                             ? `${weightValueAuto(prev.weight, unitSystem)}${weightUnitLabel(unitSystem)} x ${prev.reps}`
                             : ex.previous
@@ -323,6 +337,15 @@ export function SessionOverview() {
                           );
                         })}
                       </>
+                    ) : lastTime ? (
+                      // Nothing logged yet today: show what was done last time, so it's in
+                      // view before the first set is added.
+                      <View style={styles.lastTimeBox}>
+                        <Text style={styles.lastTimeLabel}>LAST TIME</Text>
+                        <Text style={styles.lastTimeText}>
+                          {lastTime.sets.map((st) => `${weightValueAuto(st.weight, unitSystem)}${weightUnitLabel(unitSystem)} × ${st.reps}`).join('   ·   ')}
+                        </Text>
+                      </View>
                     ) : (
                       <Text style={styles.noSets}>No sets logged yet.</Text>
                     )}
@@ -433,6 +456,10 @@ function NumField({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
+  lastTimeBox: { gap: 4, paddingVertical: 4, paddingHorizontal: 4 },
+  lastTimeLabel: { fontSize: 10.5, letterSpacing: 0.6, color: colors.neutral500, fontFamily: fonts.semiBold },
+  lastTimeText: { fontSize: 13.5, lineHeight: 20, color: colors.text, fontFamily: fonts.medium },
+  topLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   cancelText: { fontSize: 14.5, color: colors.neutral500, fontFamily: fonts.regular },
   finishBtn: { backgroundColor: colors.text, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 16 },
   finishBtnText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.bg },

@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors } from '@/theme/trackerTokens';
 import { TrAccountIcon, TrHomeIcon, TrPlusIcon, TrRunningIcon, TrStrengthIcon } from '@/icons';
 import { useTrackerStore } from '@/store/trackerStore';
+import { ActiveWorkoutBar } from './ActiveWorkoutBar';
 import type { TabRouteName, TrackerStackParamList } from '@/navigation/trackerTypes';
 
 const ITEMS: { route: TabRouteName; icon: (active: boolean) => React.ReactNode }[] = [
@@ -39,6 +40,7 @@ export function TrackerTabBar({ active }: Props) {
 
   return (
     <View style={styles.wrap}>
+      <ActiveWorkoutBar />
       <View style={styles.pill}>
         {ITEMS.slice(0, 2).map(renderItem)}
         <Pressable style={styles.fab} onPress={openAddSession}>

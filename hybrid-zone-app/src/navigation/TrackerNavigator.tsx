@@ -11,10 +11,12 @@ import { ExerciseDetail } from '@/screens/tracker/ExerciseDetail';
 import { RunningTab } from '@/screens/tracker/RunningTab';
 import { ViewAllOverview } from '@/screens/tracker/ViewAllOverview';
 import { AllActivities } from '@/screens/tracker/AllActivities';
+import { ActivityCalendarScreen } from '@/screens/tracker/ActivityCalendarScreen';
 import { AccountTab } from '@/screens/tracker/AccountTab';
 import { CustomWorkoutScreen } from '@/screens/tracker/CustomWorkoutScreen';
 import { ProgramEditorScreen } from '@/screens/tracker/ProgramEditorScreen';
 import { AnalyticsHubScreen } from '@/screens/tracker/AnalyticsHubScreen';
+import { ProgressScreen } from '@/screens/tracker/ProgressScreen';
 import { AchievementsHubScreen } from '@/screens/tracker/AchievementsHubScreen';
 import { HelpSupportScreen } from '@/screens/tracker/HelpSupportScreen';
 import { AboutScreen } from '@/screens/tracker/AboutScreen';
@@ -51,10 +53,12 @@ export function TrackerNavigator() {
       <Stack.Screen name="RunningTab" component={RunningTab} options={TAB_ROOT_OPTIONS} />
       <Stack.Screen name="ViewAllOverview" component={ViewAllOverview} />
       <Stack.Screen name="AllActivities" component={AllActivities} />
+      <Stack.Screen name="ActivityCalendar" component={ActivityCalendarScreen} />
       <Stack.Screen name="AccountTab" component={AccountTab} options={TAB_ROOT_OPTIONS} />
       <Stack.Screen name="CustomWorkout" component={CustomWorkoutScreen} />
       <Stack.Screen name="ProgramEditor" component={ProgramEditorScreen} />
       <Stack.Screen name="AnalyticsHub" component={AnalyticsHubScreen} />
+      <Stack.Screen name="Progress" component={ProgressScreen} />
       <Stack.Screen name="AchievementsHub" component={AchievementsHubScreen} />
       <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
       <Stack.Screen name="About" component={AboutScreen} />

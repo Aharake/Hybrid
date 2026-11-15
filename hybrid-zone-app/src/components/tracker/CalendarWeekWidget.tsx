@@ -4,10 +4,14 @@ import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { DayLabel, FULL_TO_DAY_LABEL, getWeekDays, weekRangeLabel } from '@/engine/calendar';
 import { useTrackerStore } from '@/store/trackerStore';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
 // Matches Tracker (new).html's scheduleWidget() — used identically on Home,
 // Strength, and Running (same view state, shared store fields).
 export function CalendarWeekWidget() {
+  const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { viewWeekOffset, viewDay, sessions, runSessions, selectDay, shiftWeek, resetToToday, isViewingToday } = useTrackerStore();
   const strengthDays = new Set(
     Object.values(sessions)
@@ -56,11 +60,20 @@ export function CalendarWeekWidget() {
           );
         })}
       </View>
-      {!isViewingToday() && (
-        <Pressable onPress={resetToToday}>
-          <Text style={styles.todayLink}>Jump to Today</Text>
+      <View style={styles.footerRow}>
+        {!isViewingToday() ? (
+          <Pressable onPress={resetToToday} hitSlop={6}>
+            <Text style={styles.footerLink}>Jump to Today</Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {/* The full-month view of every day you trained (green = workout, blue = run). */}
+        <Pressable onPress={() => navigation.navigate('ActivityCalendar')} hitSlop={6} style={styles.monthLink}>
+          <Text style={styles.footerLink}>Month calendar</Text>
+          <TrChevRightIcon size={11} color={colors.accent200} />
         </Pressable>
-      )}
+      </View>
     </View>
   );
 }
@@ -82,5 +95,7 @@ const styles = StyleSheet.create({
   dashSplit: { width: 16, height: 4, borderRadius: 2, flexDirection: 'row', overflow: 'hidden' },
   dashHalf: { flex: 1, height: 4 },
   todayDot: { position: 'absolute', bottom: 3, left: '50%', marginLeft: -2, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.secondary },
-  todayLink: { textAlign: 'center', fontSize: 11.5, fontFamily: fonts.semiBold, color: colors.accent200, marginTop: 10 },
+  footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingHorizontal: 8 },
+  monthLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  footerLink: { fontSize: 11.5, fontFamily: fonts.semiBold, color: colors.accent200 },
 });

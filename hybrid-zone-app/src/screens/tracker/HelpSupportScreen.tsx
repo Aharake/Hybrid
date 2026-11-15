@@ -3,7 +3,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, radius, typography } from '@/theme/trackerTokens';
-import { TrBellIcon, TrChevLeftIcon } from '@/icons';
+import { TrBellIcon, TrChevLeftIcon, TrHelpIcon } from '@/icons';
+import { useTutorialStore } from '@/store/tutorialStore';
 import { healthSourceName } from '@/engine/health';
 
 const FAQS = [
@@ -29,6 +30,15 @@ export function HelpSupportScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View>
+          <Text style={[typography.sectionTitle, { marginBottom: 10 }]}>Getting Started</Text>
+          <View style={styles.settingsList}>
+            <Pressable style={styles.settingsRow} onPress={() => useTutorialStore.getState().show()}>
+              <TrHelpIcon size={17} color={colors.accent200} />
+              <Text style={styles.settingsLabel}>Replay the app tutorial</Text>
+            </Pressable>
+          </View>
+        </View>
         <View>
           <Text style={[typography.sectionTitle, { marginBottom: 10 }]}>Frequently Asked Questions</Text>
           <View style={{ gap: 8 }}>
