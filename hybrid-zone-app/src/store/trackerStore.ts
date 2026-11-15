@@ -10,7 +10,7 @@ import { getTodayShort, DAY_LABELS, DAY_FULL_MAP, FULL_TO_DAY_LABEL, isViewingTo
 import { saveWorkoutLog, getWorkoutLogs, deleteWorkoutLog, type WorkoutLogResponse } from '@/api/workoutLogs';
 import { buildExerciseHistory, lastLoggedWeight } from '@/engine/exerciseHistory';
 import { weightStepFor, weightToKg, fmtDistance, distanceToKm, type UnitSystem } from '@/engine/units';
-import { haversineDistanceKm, isPlausibleMovement, RoutePoint } from '@/engine/gps';
+import { haversineDistanceKm, isPlausibleMovement, routeFromPath, RoutePoint } from '@/engine/gps';
 import { startRunTracking, stopRunTracking } from '@/engine/locationTask';
 import { getProgram, saveProgram, type ProgramPayload } from '@/api/program';
 import { getPreferences, savePreferences, type AppSettings } from '@/api/preferences';
@@ -314,6 +314,8 @@ export const OVERVIEW_METRICS: Record<MetricContext, OverviewMetric[]> = {
     { id: 'steps', label: 'Steps', icon: 'stepsIco' },
     { id: 'avg_steps', label: 'Avg Steps', icon: 'stepsIco' },
     { id: 'sleep', label: 'Avg Sleep', icon: 'sleep' },
+    { id: 'hr_now', label: 'Heart Rate', icon: 'heartrate' },
+    { id: 'sleep_last', label: 'Sleep', icon: 'sleep' },
     { id: 'workouts_month', label: 'Workouts', icon: 'done' },
     { id: 'streak', label: 'Streak', icon: 'flameIco' },
     { id: 'active_days', label: 'Active Days', icon: 'active' },
@@ -342,7 +344,7 @@ export const OVERVIEW_METRICS: Record<MetricContext, OverviewMetric[]> = {
 };
 
 export const OVERVIEW_DEFAULTS: Record<MetricContext, Record<string, boolean>> = {
-  home: { burn: true, active: true, done: true, heartrate: true, trend: true, steps: false, avg_steps: false, sleep: false, workouts_month: false, streak: false, active_days: false },
+  home: { burn: true, active: true, done: true, heartrate: true, trend: true, steps: false, avg_steps: false, sleep: false, hr_now: true, sleep_last: true, workouts_month: false, streak: false, active_days: false },
   strength: { volume: true, logged: true, done: true, prs: false, total_sets: false, avg_duration: false, workout_streak: false, main_lift: false, muscle_groups: false },
   running: { steps_today: true, weekly_dist: true, avg_pace: true, runs_monthly: true, longest_run: false, elevation: false, fastest_5k: false, run_streak: false },
 };
@@ -394,6 +396,7 @@ export const ACTIVITY_ICONS: Record<ActivityType, string> = {
 };
 
 export const LOGGABLE_ACTIVITY_TYPES: { id: ActivityType; label: string; defaultTitle: string; hasDistance: boolean }[] = [
+  { id: 'running', label: 'Running', defaultTitle: 'Run', hasDistance: true },
   { id: 'cycling', label: 'Cycling', defaultTitle: 'Cycling Session', hasDistance: true },
   { id: 'swimming', label: 'Swimming', defaultTitle: 'Swim Session', hasDistance: true },
   { id: 'walking', label: 'Walking', defaultTitle: 'Walk', hasDistance: true },
@@ -539,6 +542,10 @@ interface TrackerStore {
   logActivityTitle: string;
   logActivityDuration: string;
   logActivityDistance: string;
+  logActivityDate: number; // ms epoch — when the activity started (lets you log one from the past)
+  logActivityPath: { latitude: number; longitude: number }[]; // points tapped on the map; 2+ become the saved route
+  setLogActivityDate: (ms: number) => void;
+  setLogActivityPath: (path: { latitude: number; longitude: number }[]) => void;
   openLogActivityForm: () => void;
   selectLogActivityType: (type: ActivityType) => void;
   setLogActivityTitle: (v: string) => void;
@@ -1168,17 +1175,23 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   openActivityDetail: (index) => set({ activeActivityIndex: index }),
   closeActivityDetail: () => set({ activeActivityIndex: null }),
 
-  logActivityType: 'cycling',
+  logActivityType: 'running',
   logActivityTitle: '',
   logActivityDuration: '',
   logActivityDistance: '',
+  logActivityDate: Date.now(),
+  logActivityPath: [],
+  setLogActivityDate: (ms) => set({ logActivityDate: Math.min(ms, Date.now()) }),
+  setLogActivityPath: (path) => set({ logActivityPath: path }),
   openLogActivityForm: () =>
     set({
       sheetOpen: false,
-      logActivityType: 'cycling',
+      logActivityType: 'running',
       logActivityTitle: LOGGABLE_ACTIVITY_TYPES[0].defaultTitle,
       logActivityDuration: '',
       logActivityDistance: '',
+      logActivityDate: Date.now(),
+      logActivityPath: [],
     }),
   selectLogActivityType: (type) =>
     set((s) => {
@@ -1190,19 +1203,23 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   setLogActivityDuration: (v) => set({ logActivityDuration: v }),
   setLogActivityDistance: (v) => set({ logActivityDistance: v }),
   saveLoggedActivity: () => {
-    const { logActivityDuration, logActivityType, logActivityDistance, logActivityTitle, unitSystem } = get();
+    const { logActivityDuration, logActivityType, logActivityDistance, logActivityTitle, logActivityDate, logActivityPath, unitSystem } = get();
     const dur = parseFloat(logActivityDuration);
     if (!dur || dur <= 0) return;
     const typeInfo = LOGGABLE_ACTIVITY_TYPES.find((t) => t.id === logActivityType)!;
     const enteredDist = parseFloat(logActivityDistance) || 0;
     const distKm = typeInfo.hasDistance && enteredDist > 0 ? distanceToKm(enteredDist, unitSystem) : 0;
     const title = logActivityTitle.trim() || typeInfo.defaultTitle;
-    const record: CardioRecord = { id: `local-${Date.now()}`, type: logActivityType, title, date: Date.now(), distanceKm: distKm, durationMin: dur };
+    // `date` is when it started (it may be in the past); the log's own date is when it ended.
+    const startMs = Math.min(logActivityDate, Date.now());
+    const endMs = Math.min(startMs + dur * 60000, Date.now());
+    const route = typeInfo.hasDistance ? routeFromPath(logActivityPath, startMs, endMs) : null;
+    const record: CardioRecord = { id: `local-${Date.now()}`, type: logActivityType, title, date: endMs, distanceKm: distKm, durationMin: dur, ...(route ? { route } : {}) };
     set((s) => {
       const cardio = [record, ...s.cardio];
       return { cardio, activities: buildActivities(s.workoutLogs, cardio) };
     });
-    saveRunActivity({ type: logActivityType, title, distance: distKm, duration: String(dur), date: new Date(record.date).toISOString() })
+    saveRunActivity({ type: logActivityType, title, distance: distKm, duration: String(dur), date: new Date(record.date).toISOString(), route: route ?? null })
       .then((saved) =>
         set((s) => {
           const cardio = s.cardio.map((c) => (c.id === record.id ? cardioFromResponse(saved) : c));

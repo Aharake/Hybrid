@@ -74,3 +74,33 @@ export function elevationGainM(route: RoutePoint[], thresholdM = 3): number {
 export function routeHasAltitude(route: RoutePoint[]): boolean {
   return route.some((p) => p.altitude != null);
 }
+
+export interface PathPoint {
+  latitude: number;
+  longitude: number;
+}
+
+// Length of a hand-drawn path (points tapped on a map), in km.
+export function pathDistanceKm(path: PathPoint[]): number {
+  let km = 0;
+  for (let i = 1; i < path.length; i++) {
+    km += haversineDistanceKm({ ...path[i - 1], timestamp: 0 }, { ...path[i], timestamp: 0 });
+  }
+  return km;
+}
+
+// Turns a path drawn on a map into a route for an activity that already happened:
+// the time between `startMs` and `endMs` is spread along the path in proportion
+// to distance (i.e. an even pace), so the saved run has the same shape as a
+// recorded one. Needs at least two points; otherwise there is no route.
+export function routeFromPath(path: PathPoint[], startMs: number, endMs: number): RoutePoint[] | null {
+  if (path.length < 2) return null;
+  const total = pathDistanceKm(path);
+  const span = Math.max(0, endMs - startMs);
+  let walked = 0;
+  return path.map((p, i) => {
+    if (i > 0) walked += haversineDistanceKm({ ...path[i - 1], timestamp: 0 }, { ...p, timestamp: 0 });
+    const fraction = total > 0 ? walked / total : i / (path.length - 1);
+    return { latitude: p.latitude, longitude: p.longitude, timestamp: Math.round(startMs + span * fraction) };
+  });
+}

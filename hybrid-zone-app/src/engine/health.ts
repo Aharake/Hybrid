@@ -19,6 +19,7 @@ export interface HealthSnapshot {
   avgSleepMinutes: number | null; // average night over the last 7 days
   restingHeartRate: number | null; // bpm: average of the last 7 days' resting estimates
   heartRateBars: number[] | null; // 7 bar heights (0-100), one per day, of that resting estimate
+  latestHeartRate: { bpm: number; at: number } | null; // the newest reading in the last 24 hours, and when it was taken (ms epoch)
   updatedAt: number; // ms epoch
 }
 
@@ -238,6 +239,17 @@ async function readIos(): Promise<SnapshotData> {
     return rows.flatMap((r) => (r.startDate && r.averageQuantity ? [{ t: r.startDate.getTime(), bpm: r.averageQuantity.quantity }] : []));
   });
 
+  // The newest heart-rate reading from the last day, for the "Heart Rate" tile.
+  const latestHr = await safe(async () => {
+    const [s] = await hk.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', {
+      limit: 1,
+      ascending: false,
+      unit: 'count/min',
+      filter: { date: { startDate: new Date(now.getTime() - DAY), endDate: now } },
+    });
+    return s ? { bpm: Math.round(s.quantity), at: s.startDate.getTime() } : null;
+  });
+
   // Devices that measure resting heart rate themselves (Apple Watch, WHOOP,
   // Fitbit via Google Health) write it as its own value, which beats estimating
   // it from raw readings. Sparse writers like WHOOP send too few raw readings
@@ -282,6 +294,7 @@ async function readIos(): Promise<SnapshotData> {
       weekSteps: weekSteps !== null ? Math.round(weekSteps) : null,
       weekActiveCalories: weekCalories !== null ? Math.round(weekCalories) : null,
       avgSleepMinutes: sleepSpans ? averageNightMinutes(sleepSpans) : null,
+      latestHeartRate: latestHr,
     },
     mergeResting(restingDaily, hourly ? restingByDay(hourly, WEEK_DAYS, now.getTime()) : null),
   );
@@ -305,6 +318,11 @@ async function readAndroid(): Promise<SnapshotData> {
     const { records } = await hc.readRecords('HeartRate', { timeRangeFilter: range(hrFrom), ascendingOrder: true });
     return records.flatMap((r) => r.samples.map((s) => ({ t: new Date(s.time).getTime(), bpm: s.beatsPerMinute })));
   });
+
+  const dayAgo = now.getTime() - DAY;
+  const recent = hr ? hr.filter((p) => p.t >= dayAgo).sort((a, b) => a.t - b.t) : [];
+  const newest = recent[recent.length - 1];
+  const latestAndroidHr = newest ? { bpm: Math.round(newest.bpm), at: newest.t } : null;
 
   // Resting heart rate written by the device or its app (WHOOP, Fitbit, watches), one value per day.
   const restingDaily = await safe(async () => {
@@ -331,6 +349,7 @@ async function readAndroid(): Promise<SnapshotData> {
       weekSteps: weekSteps !== null ? Math.round(weekSteps) : null,
       weekActiveCalories: weekCalories !== null ? Math.round(weekCalories) : null,
       avgSleepMinutes: sleepSpans ? averageNightMinutes(sleepSpans) : null,
+      latestHeartRate: latestAndroidHr,
     },
     mergeResting(restingDaily, hr ? restingByDay(hr, WEEK_DAYS, now.getTime()) : null),
   );

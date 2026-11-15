@@ -57,7 +57,7 @@ export function NewSessionSheet() {
           }}
         >
           <TrOtherIcon size={18} color={colors.neutral500} />
-          <Text style={styles.toggleLabel}>Log Other</Text>
+          <Text style={styles.toggleLabel}>Log Past</Text>
         </Pressable>
       </View>
       {strengthActive && (

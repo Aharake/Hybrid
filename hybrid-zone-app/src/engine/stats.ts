@@ -309,6 +309,14 @@ function musclesTrainedThisWeek(logs: WorkoutLogRecord[], sessions: Record<strin
   return groups.size;
 }
 
+// "now", "12m ago", "3h ago" — how stale the latest heart-rate reading is.
+function agoLabel(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60000));
+  if (min < 2) return 'now';
+  if (min < 60) return `${min}m ago`;
+  return `${Math.round(min / 60)}h ago`;
+}
+
 export function computeMetrics(input: StatsInput): MetricBook {
   const { now, activities, workoutLogs, sessions, runSessions, health, unitSystem } = input;
   const wk = weekBounds(now, 0);
@@ -342,6 +350,8 @@ export function computeMetrics(input: StatsInput): MetricBook {
     steps: health?.steps != null ? { value: fmtInt(health.steps), unit: '' } : NONE,
     avg_steps: health?.weekSteps != null ? { value: fmtInt(health.weekSteps / Math.max(1, daysBetween(wk.start, now) + 1)), unit: '/day' } : NONE,
     sleep: health?.avgSleepMinutes != null ? { value: `${Math.floor(health.avgSleepMinutes / 60)}h ${health.avgSleepMinutes % 60}m`, unit: 'avg' } : NONE,
+    hr_now: health?.latestHeartRate ? { value: String(health.latestHeartRate.bpm), unit: `bpm · ${agoLabel(now - health.latestHeartRate.at)}` } : NONE,
+    sleep_last: health?.sleepMinutes != null ? { value: `${Math.floor(health.sleepMinutes / 60)}h ${health.sleepMinutes % 60}m`, unit: 'last night' } : NONE,
     workouts_month: { value: String(activities.filter((a) => a.date >= monthStart).length), unit: 'this mo' },
     streak: { value: String(anyStreak), unit: anyStreak === 1 ? 'day' : 'days' },
     active_days: { value: String(activeDaySet(thisWeek).size), unit: '/7' },
