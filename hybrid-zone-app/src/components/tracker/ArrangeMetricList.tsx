@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { MetricIcon } from './iconMap';
 
@@ -40,10 +40,14 @@ function Row({ item, index, total, isActive, dragY, onGrab, onRelease }: RowProp
   // Grabbing a row commits nothing on its own — only onEnd below ever reorders
   // the list, synchronously via runOnJS (the same safe pattern used for the
   // onboarding day chips), never from inside an animation's own callback.
+  // onGrab / onRelease are plain JS functions (they set React state), and these
+  // gesture callbacks run as worklets on the UI thread. Calling a plain function
+  // from a worklet aborts the whole app natively, so both hops back to the JS
+  // thread go through runOnJS.
   const gesture = Gesture.Pan()
     .onBegin(() => {
       dragY.value = 0;
-      onGrab();
+      runOnJS(onGrab)();
     })
     .onUpdate((e) => {
       dragY.value = e.translationY;
@@ -58,7 +62,7 @@ function Row({ item, index, total, isActive, dragY, onGrab, onRelease }: RowProp
       // row's position actually changes, this offset already matches it and
       // nothing visibly jumps.
       dragY.value = withSpring((toIndex - index) * PITCH, { damping: 22, stiffness: 300 });
-      onRelease(index, toIndex);
+      runOnJS(onRelease)(index, toIndex);
     });
 
   const style = useAnimatedStyle(() => ({

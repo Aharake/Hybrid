@@ -53,6 +53,7 @@ export interface SetEntry {
   done?: boolean; // checked off: locked in, and the only sets a finished workout saves
   touched?: boolean; // typed into, as opposed to prefilled from last time
   fresh?: boolean; // just added: its boxes are highlighted until it's checked off
+  planned?: boolean; // one of the exercise's planned sets, filled in when the workout started; ignored at Finish unless it was checked off or edited
 }
 
 // An exercise the person typed in themselves, kept on their account so it's
@@ -1489,7 +1490,20 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     session.exercises.forEach((ex) => {
       snapshot[ex.id] = (sets[ex.id] || []).length;
     });
-    set({ workout: { active: true, seconds: 0, startedAt: Date.now() }, restTimer: { ...REST_TIMER_DEFAULT }, workoutSnapshotCounts: snapshot });
+    // Each exercise starts with its planned number of sets already listed, filled in
+    // from last time (nothing is checked off). They're not counted in `snapshot`, so
+    // discarding the workout removes them again.
+    const logs = get().workoutLogs;
+    const withPlanned = { ...sets };
+    session.exercises.forEach((ex) => {
+      if ((sets[ex.id] || []).length > 0 || !(ex.sets > 0)) return;
+      const last = buildExerciseHistory(ex.name, logs, 1)[0];
+      withPlanned[ex.id] = Array.from({ length: ex.sets }, (_, i) => {
+        const h = last ? (last.sets[i] ?? last.sets[last.sets.length - 1]) : undefined;
+        return { num: i + 1, weight: h?.weight ?? ex.previous ?? 0, reps: h?.reps ?? 0, done: false, planned: true };
+      });
+    });
+    set({ sets: withPlanned, workout: { active: true, seconds: 0, startedAt: Date.now() }, restTimer: { ...REST_TIMER_DEFAULT }, workoutSnapshotCounts: snapshot });
   },
   // Elapsed time comes from the start timestamp, not from counting ticks, so
   // it stays right while the app is backgrounded or the screen is locked.
@@ -1520,7 +1534,8 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     const nextSets = { ...sets };
     (session?.exercises ?? []).forEach((ex) => {
       (sets[ex.id] || []).forEach((row) => {
-        if (row.reps > 0 && (row.done || opts?.includeUnchecked)) newSets.push({ exerciseName: ex.name, reps: row.reps, weight: row.weight });
+        const untouchedPlan = row.planned && !row.touched && !row.done; // a planned set that was never used
+        if (row.reps > 0 && (row.done || (opts?.includeUnchecked && !untouchedPlan))) newSets.push({ exerciseName: ex.name, reps: row.reps, weight: row.weight });
       });
       nextSets[ex.id] = []; // saved sets are history now, not "today's sets"
     });
