@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { useTrackerStore } from '@/store/trackerStore';
 import { dayKey } from '@/engine/dates';
-import { DayOctagon, RUN_COLOR, WORKOUT_COLOR } from './DayOctagon';
+import { DayCell, RUN_COLOR, WORKOUT_COLOR } from './DayCell';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const CELL = 34;
-const OCT = 30;
+const SQUARE = 30;
 
-// This month at a glance, for the Account page: green octagons for days you lifted,
+// This month at a glance, for the Account page: green squares for days you lifted,
 // blue for days you ran. Tapping it opens the full calendar.
 export function MiniActivityCalendar({ onOpen }: { onOpen: () => void }) {
   const activities = useTrackerStore((s) => s.activities);
@@ -71,8 +71,8 @@ export function MiniActivityCalendar({ onOpen }: { onOpen: () => void }) {
             return (
               <View key={di} style={styles.cell}>
                 {on && (
-                  <View style={styles.oct}>
-                    <DayOctagon workout={!!v?.workout} run={!!v?.run} idKey={`m${d}`} />
+                  <View style={styles.square}>
+                    <DayCell workout={!!v?.workout} run={!!v?.run} radius={9} />
                   </View>
                 )}
                 {k === todayKey && <View pointerEvents="none" style={styles.todayRing} />}
@@ -100,8 +100,8 @@ const styles = StyleSheet.create({
   weekRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 10.5, fontFamily: fonts.semiBold, color: colors.neutral500, marginBottom: 2 },
   cell: { width: `${100 / 7}%`, height: CELL, alignItems: 'center', justifyContent: 'center' },
-  oct: { position: 'absolute', width: OCT, height: OCT },
-  todayRing: { position: 'absolute', width: CELL - 2, height: CELL - 2, borderRadius: (CELL - 2) / 2, borderWidth: 1.5, borderColor: colors.text },
+  square: { position: 'absolute', width: SQUARE, height: SQUARE },
+  todayRing: { position: 'absolute', width: CELL - 2, height: CELL - 2, borderRadius: 11, borderWidth: 1.5, borderColor: colors.text },
   num: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.neutral600 },
   numOn: { color: '#fff' },
   footer: { alignItems: 'center', marginTop: 8 },

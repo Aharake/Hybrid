@@ -1,10 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
-import { DayOctagon } from '@/components/tracker/DayOctagon';
+import { DayCell } from '@/components/tracker/DayCell';
+import { StreakCards } from '@/components/tracker/StreakCards';
+import { dayStreaks } from '@/engine/streak';
+import { YearCalendar } from '@/components/tracker/YearCalendar';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { useTrackerStore } from '@/store/trackerStore';
@@ -15,7 +18,7 @@ import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
 const WORKOUT = colors.green; // a day with a workout
 const RUN = colors.running; // a day with a run
-const OCT = 36;
+const CELL_SIZE = 38;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -56,6 +59,8 @@ export function ActivityCalendarScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { activities, getActivityRoute, openActivityDetail, unitSystem } = useTrackerStore();
   const [monthOffset, setMonthOffset] = useState(0);
+  const [view, setView] = useState<'month' | 'year'>('month');
+  const [yearShown, setYearShown] = useState(new Date().getFullYear());
   const [selected, setSelected] = useState<string>(dayKey(Date.now()));
 
   const byDay = useMemo(() => {
@@ -70,6 +75,22 @@ export function ActivityCalendarScreen() {
     });
     return map;
   }, [activities]);
+
+  const getYearDay = useCallback(
+    (k: string) => {
+      const info = byDay.get(k);
+      return info ? { workout: info.workouts.length > 0, run: info.runs.length > 0 } : undefined;
+    },
+    [byDay]
+  );
+
+  const streaks = useMemo(() => {
+    const keys = new Set<string>();
+    byDay.forEach((info, k) => {
+      if (info.workouts.length || info.runs.length) keys.add(k);
+    });
+    return dayStreaks(keys);
+  }, [byDay]);
 
   const base = new Date();
   base.setDate(1);
@@ -103,7 +124,15 @@ export function ActivityCalendarScreen() {
   })();
   const selectedLabel = selected === todayKey ? 'Today' : selectedDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
+  const openMonthFromYear = (m: number) => {
+    const now = new Date();
+    setMonthOffset((yearShown - now.getFullYear()) * 12 + (m - now.getMonth()));
+    setSelected(`${yearShown}-${String(m + 1).padStart(2, '0')}-01`);
+    setView('month');
+  };
+
   const goToday = () => {
+    setYearShown(new Date().getFullYear());
     setMonthOffset(0);
     setSelected(todayKey);
   };
@@ -120,7 +149,38 @@ export function ActivityCalendarScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.toggle}>
+        {(['month', 'year'] as const).map((v) => (
+          <Pressable
+            key={v}
+            style={[styles.toggleBtn, view === v && styles.toggleBtnOn]}
+            onPress={() => {
+              if (v === 'year') setYearShown(year);
+              setView(v);
+            }}
+          >
+            <Text style={[styles.toggleText, view === v && styles.toggleTextOn]}>{v === 'month' ? 'Month' : 'Year'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <StreakCards current={streaks.current} best={streaks.best} />
+        {view === 'year' ? (
+          <>
+            <View style={styles.monthRow}>
+              <Pressable style={styles.navBtn} onPress={() => setYearShown((y) => y - 1)} hitSlop={8}>
+                <TrChevLeftIcon size={16} color={colors.neutral500} />
+              </Pressable>
+              <Text style={styles.monthLabel}>{yearShown}</Text>
+              <Pressable style={styles.navBtn} onPress={() => setYearShown((y) => y + 1)} hitSlop={8}>
+                <TrChevRightIcon size={16} color={colors.neutral500} />
+              </Pressable>
+            </View>
+            <YearCalendar year={yearShown} getDay={getYearDay} todayKey={todayKey} onOpenMonth={openMonthFromYear} />
+          </>
+        ) : (
+        <>
         <View style={styles.card}>
           <View style={styles.monthRow}>
             <Pressable style={styles.navBtn} onPress={() => setMonthOffset((m) => m - 1)} hitSlop={8}>
@@ -156,8 +216,8 @@ export function ActivityCalendarScreen() {
                   <Pressable key={di} style={styles.cell} onPress={() => setSelected(k)}>
                     <View style={styles.dayWrap}>
                       {(hasWorkout || hasRun) && (
-                        <View style={styles.octWrap}>
-                          <DayOctagon workout={hasWorkout} run={hasRun} idKey={`c${d}`} />
+                        <View style={styles.cellWrap}>
+                          <DayCell workout={hasWorkout} run={hasRun} radius={11} />
                         </View>
                       )}
                       {(isToday || isSelected) && <View pointerEvents="none" style={[styles.dayRing, isSelected ? styles.dayRingSelected : styles.dayRingToday]} />}
@@ -207,6 +267,8 @@ export function ActivityCalendarScreen() {
         ) : (
           <Text style={styles.empty}>Nothing logged on this day.</Text>
         )}
+        </>
+        )}
       </ScrollView>
       <TrackerTabBar active="HomeTab" />
     </SafeAreaView>
@@ -230,8 +292,13 @@ const styles = StyleSheet.create({
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 11, fontFamily: fonts.semiBold, color: colors.neutral500, marginBottom: 4 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center', height: CELL + 2 },
   dayWrap: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
-  octWrap: { position: 'absolute', width: OCT, height: OCT },
-  dayRing: { position: 'absolute', width: CELL, height: CELL, borderRadius: CELL / 2, borderWidth: 2, borderColor: 'transparent' },
+  cellWrap: { position: 'absolute', width: CELL_SIZE, height: CELL_SIZE },
+  toggle: { flexDirection: 'row', alignSelf: 'center', marginTop: 14, backgroundColor: colors.surface, borderRadius: 999, padding: 3 },
+  toggleBtn: { paddingVertical: 7, paddingHorizontal: 22, borderRadius: 999 },
+  toggleBtnOn: { backgroundColor: '#2a2a2e' },
+  toggleText: { fontFamily: fonts.medium, fontSize: 13, color: colors.neutral500 },
+  toggleTextOn: { color: colors.text },
+  dayRing: { position: 'absolute', width: CELL, height: CELL, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   dayRingToday: { borderColor: colors.neutral500 },
   dayRingSelected: { borderColor: colors.text },
   dayNum: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.neutral700 },
@@ -239,7 +306,7 @@ const styles = StyleSheet.create({
   otherDot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.neutral500 },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 22, marginTop: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendDot: { width: 10, height: 10, borderRadius: 3 },
   legendText: { fontFamily: fonts.medium, fontSize: 12, color: colors.neutral600 },
   summary: { textAlign: 'center', fontFamily: fonts.medium, fontSize: 12.5, color: colors.neutral500 },
   dayHeading: { fontFamily: fonts.semiBold, fontSize: 19, color: colors.text, marginTop: 10 },
