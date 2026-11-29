@@ -12,6 +12,7 @@ import { RunDefaultsPickerSheet } from '@/components/tracker/RunDefaultsPickerSh
 import { RestTimerPickerSheet } from '@/components/tracker/RestTimerPickerSheet';
 import { Sheet } from '@/components/tracker/Sheet';
 import { AchievementBadge } from '@/components/tracker/AchievementBadge';
+import { MiniActivityCalendar } from '@/components/tracker/MiniActivityCalendar';
 import { MiniRing } from '@/components/tracker/MiniRing';
 import {
   TrBellIcon,
@@ -257,6 +258,16 @@ export function AccountTab() {
             <TrFlameIcon size={15} color={colors.strength} />
             <Text style={styles.streakVal}>{acct.dayStreak} {acct.dayStreak === 1 ? 'Day' : 'Days'}</Text>
           </View>
+        </View>
+
+        <View>
+          <View style={[styles.rowBetween, { marginBottom: 10 }]}>
+            <Text style={typography.sectionTitle}>Calendar</Text>
+            <Text style={styles.link} onPress={() => navigation.navigate('ActivityCalendar')}>
+              View All
+            </Text>
+          </View>
+          <MiniActivityCalendar onOpen={() => navigation.navigate('ActivityCalendar')} />
         </View>
 
         <View>

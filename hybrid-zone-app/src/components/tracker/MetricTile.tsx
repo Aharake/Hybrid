@@ -12,7 +12,7 @@ interface Props {
   big?: boolean;
   bars?: number[];
   variant?: 'card' | 'strength'; // card = Home/Running's .metric-card, strength = .str-stat-card
-  toggled?: boolean; // shows the orange check badge (ViewAllOverview toggle state)
+  toggled?: boolean; // shows the green check badge (ViewAllOverview toggle state)
   onPress?: () => void;
   widthPct?: number; // grid-span width as a percentage, for the wrapping row
 }

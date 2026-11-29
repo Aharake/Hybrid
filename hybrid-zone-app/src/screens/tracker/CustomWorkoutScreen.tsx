@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   exRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 16 },
   exRowText: { fontSize: 14, color: colors.text, fontFamily: fonts.medium },
   search: { backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: colors.text, fontFamily: fonts.regular },
-  customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(226,135,47,0.12)', borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
+  customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(34,197,94,0.14)', borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   customRowText: { fontSize: 14.5, color: colors.strength, fontFamily: fonts.medium },
   groupLabel: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.accent200, fontFamily: fonts.regular },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },

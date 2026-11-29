@@ -34,6 +34,6 @@ export function RestTimerPickerSheet() {
 
 const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
-  optionActive: { backgroundColor: 'rgba(226,135,47,0.12)' },
+  optionActive: { backgroundColor: 'rgba(34,197,94,0.14)' },
   lbl: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
 });

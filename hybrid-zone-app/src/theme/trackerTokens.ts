@@ -27,7 +27,7 @@ export const colors = {
   neutral900: '#fafafa',
   divider: '#232326',
   accent200: '#d6d6d9',
-  strength: '#e2872f',
+  strength: '#22c55e', // workouts are green everywhere (calendar, week strip, cards); runs are blue
   running: '#0864c4',
   secondary: '#f5f5f6',
   rcGoal: '#2fa84a',

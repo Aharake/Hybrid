@@ -28,7 +28,7 @@ export function RunDefaultsPickerSheet() {
                 <Text style={styles.lbl}>{label}</Text>
                 <Text style={styles.sub}>{sub}</Text>
               </View>
-              {active && <TrCheckIcon size={15} color={colors.strength} />}
+              {active && <TrCheckIcon size={15} color={colors.running} />}
             </Pressable>
           );
         })}
@@ -55,7 +55,7 @@ export function RunDefaultsPickerSheet() {
 const styles = StyleSheet.create({
   kicker: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.neutral500, fontFamily: fonts.regular },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
-  optionActive: { backgroundColor: 'rgba(226,135,47,0.12)' },
+  optionActive: { backgroundColor: 'rgba(8,100,196,0.22)' },
   lbl: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
   sub: { fontSize: 11, color: colors.neutral500, marginTop: 2, fontFamily: fonts.regular },
   chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

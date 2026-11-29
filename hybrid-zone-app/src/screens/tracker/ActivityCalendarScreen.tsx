@@ -4,19 +4,45 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
-import { MetricIcon } from '@/components/tracker/iconMap';
+import { DayOctagon } from '@/components/tracker/DayOctagon';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
-import { useTrackerStore, ACTIVITY_ICONS } from '@/store/trackerStore';
+import { useTrackerStore } from '@/store/trackerStore';
 import type { ActivityItem } from '@/store/trackerStore';
-import { activityMeta, activityWhen } from '@/engine/records';
+import { fmtDistance, type UnitSystem } from '@/engine/units';
 import { dayKey } from '@/engine/dates';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
 const WORKOUT = colors.green; // a day with a workout
 const RUN = colors.running; // a day with a run
+const OCT = 36;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// "29:55" or "1:18:40" for a duration given in minutes.
+function fmtDuration(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes * 60));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const ss = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+// One plain line per activity: "Lower B · 6 exercises · 52 min" / "Easy Run · 5.1 km · 29:55".
+function activityLine(a: ActivityItem, unitSystem: UnitSystem): string {
+  if (a.runStats) return [a.title, fmtDistance(a.runStats.distance, unitSystem), fmtDuration(a.runStats.duration)].join(' · ');
+  if (a.strengthStats) {
+    const n = a.strengthStats.exercises.length;
+    const parts = [a.title.replace(/ Workout$/i, '')];
+    if (n > 0) parts.push(`${n} ${n === 1 ? 'exercise' : 'exercises'}`);
+    if (a.strengthStats.duration) parts.push(`${a.strengthStats.duration} min`);
+    return parts.join(' · ');
+  }
+  const parts = [a.title];
+  if (a.otherStats?.distance) parts.push(fmtDistance(a.otherStats.distance, unitSystem));
+  if (a.otherStats?.duration) parts.push(`${Math.round(a.otherStats.duration)} min`);
+  return parts.join(' · ');
+}
 
 interface DayInfo {
   workouts: ActivityItem[];
@@ -128,17 +154,13 @@ export function ActivityCalendarScreen() {
                 const isToday = k === todayKey;
                 return (
                   <Pressable key={di} style={styles.cell} onPress={() => setSelected(k)}>
-                    <View style={[styles.dayCircle, isToday && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
-                      {hasWorkout && hasRun ? (
-                        <View style={styles.fillBoth}>
-                          <View style={{ flex: 1, backgroundColor: WORKOUT }} />
-                          <View style={{ flex: 1, backgroundColor: RUN }} />
+                    <View style={styles.dayWrap}>
+                      {(hasWorkout || hasRun) && (
+                        <View style={styles.octWrap}>
+                          <DayOctagon workout={hasWorkout} run={hasRun} idKey={`c${d}`} />
                         </View>
-                      ) : hasWorkout ? (
-                        <View style={[styles.fill, { backgroundColor: WORKOUT }]} />
-                      ) : hasRun ? (
-                        <View style={[styles.fill, { backgroundColor: RUN }]} />
-                      ) : null}
+                      )}
+                      {(isToday || isSelected) && <View pointerEvents="none" style={[styles.dayRing, isSelected ? styles.dayRingSelected : styles.dayRingToday]} />}
                       <Text style={[styles.dayNum, (hasWorkout || hasRun) && styles.dayNumOn]}>{d}</Text>
                       {!hasWorkout && !hasRun && !!info?.other.length && <View style={styles.otherDot} />}
                     </View>
@@ -166,7 +188,7 @@ export function ActivityCalendarScreen() {
 
         <Text style={styles.dayHeading}>{selectedLabel}</Text>
         {selectedList.length ? (
-          <View style={{ gap: 8 }}>
+          <View style={{ gap: 12 }}>
             {selectedList.map((a, i) => {
               const route = getActivityRoute(a);
               const onPress = route
@@ -176,15 +198,8 @@ export function ActivityCalendarScreen() {
                   }
                 : undefined;
               return (
-                <Pressable key={`${a.type}-${a.date}-${i}`} style={styles.row} onPress={onPress} disabled={!onPress}>
-                  <View style={styles.ico}>
-                    <MetricIcon id={ACTIVITY_ICONS[a.type]} size={17} color={colors.accent200} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle}>{a.title}</Text>
-                    <Text style={styles.rowMeta}>{activityMeta(a, unitSystem)}</Text>
-                  </View>
-                  <Text style={styles.rowTime}>{activityWhen(a)}</Text>
+                <Pressable key={`${a.type}-${a.date}-${i}`} onPress={onPress} disabled={!onPress} hitSlop={6}>
+                  <Text style={styles.lineText}>{activityLine(a, unitSystem)}</Text>
                 </Pressable>
               );
             })}
@@ -214,11 +229,11 @@ const styles = StyleSheet.create({
   weekRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 11, fontFamily: fonts.semiBold, color: colors.neutral500, marginBottom: 4 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center', height: CELL + 2 },
-  dayCircle: { width: CELL - 4, height: CELL - 4, borderRadius: (CELL - 4) / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1.5, borderColor: 'transparent' },
-  dayCircleToday: { borderColor: colors.neutral500 },
-  dayCircleSelected: { borderColor: colors.text },
-  fill: { ...StyleSheet.absoluteFillObject, opacity: 0.92 },
-  fillBoth: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', opacity: 0.92 },
+  dayWrap: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
+  octWrap: { position: 'absolute', width: OCT, height: OCT },
+  dayRing: { position: 'absolute', width: CELL, height: CELL, borderRadius: CELL / 2, borderWidth: 2, borderColor: 'transparent' },
+  dayRingToday: { borderColor: colors.neutral500 },
+  dayRingSelected: { borderColor: colors.text },
   dayNum: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.neutral700 },
   dayNumOn: { color: '#fff' },
   otherDot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.neutral500 },
@@ -227,11 +242,7 @@ const styles = StyleSheet.create({
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { fontFamily: fonts.medium, fontSize: 12, color: colors.neutral600 },
   summary: { textAlign: 'center', fontFamily: fonts.medium, fontSize: 12.5, color: colors.neutral500 },
-  dayHeading: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 18, padding: 11 },
-  ico: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.neutral200, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontSize: 14, color: colors.text, fontFamily: fonts.regular },
-  rowMeta: { fontSize: 11.5, color: colors.neutral500, marginTop: 2, fontFamily: fonts.regular },
-  rowTime: { fontSize: 11, color: colors.neutral500, fontFamily: fonts.regular },
+  dayHeading: { fontFamily: fonts.semiBold, fontSize: 19, color: colors.text, marginTop: 10 },
+  lineText: { fontFamily: fonts.regular, fontSize: 15.5, lineHeight: 22, color: colors.neutral500 },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: colors.neutral500 },
 });

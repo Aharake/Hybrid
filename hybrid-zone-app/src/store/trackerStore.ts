@@ -630,6 +630,8 @@ interface TrackerStore {
   selectRestPreset: (seconds: number) => void;
   openCustomRest: () => void;
   adjustRestTimer: (delta: number) => void;
+  // Adds or removes seconds from a rest that's already counting down.
+  nudgeRestTimer: (delta: number) => void;
   startRestTimer: () => void;
   pauseRestTimer: () => void;
   resumeRestTimer: () => void;
@@ -1353,12 +1355,23 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     }),
   focusSetKey: null,
   clearFocusSet: () => set({ focusSetKey: null }),
-  toggleSetDone: (exId, idx) =>
+  toggleSetDone: (exId, idx) => {
+    const before = get().sets[exId];
+    if (!before || !before[idx]) return;
+    const nowDone = !before[idx].done;
     set((s) => {
       const list = s.sets[exId];
       if (!list || !list[idx]) return {};
       return { sets: { ...s.sets, [exId]: list.map((row, i) => (i === idx ? { ...row, done: !row.done, fresh: false } : row)) } };
-    }),
+    });
+    // Checking a set off starts the rest timer by itself (from the top, if one was
+    // already running). Un-checking a set doesn't.
+    if (nowDone && get().workout.active) {
+      const duration = get().restTimer.duration;
+      set((s) => ({ restTimer: { ...s.restTimer, status: 'running', remaining: duration, endsAt: Date.now() + duration * 1000 } }));
+      scheduleRestOver(duration).catch(() => {});
+    }
+  },
 
   // Renames a workout. Workouts are keyed by their name, so this re-keys the
   // program (keeping its order), follows the open workout, and syncs to the
@@ -1592,6 +1605,13 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       const remaining = s.restTimer.status !== 'running' ? duration : s.restTimer.remaining;
       return { restTimer: { ...s.restTimer, duration, remaining } };
     }),
+  nudgeRestTimer: (delta) => {
+    const rt = get().restTimer;
+    if (rt.status !== 'running' || !rt.endsAt) return;
+    const remaining = Math.max(1, Math.round((rt.endsAt - Date.now()) / 1000) + delta);
+    set({ restTimer: { ...rt, remaining, endsAt: Date.now() + remaining * 1000 } });
+    scheduleRestOver(remaining).catch(() => {});
+  },
   // The end time is also handed to the system as a local notification, so the
   // phone still buzzes when it's locked or the app is in the background.
   startRestTimer: () => {
