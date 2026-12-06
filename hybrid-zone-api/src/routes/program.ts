@@ -29,6 +29,7 @@ const runDaySchema = z.object({
   zoneTag: z.string(),
   zoneDetail: z.string(),
   effort: z.string(),
+  paused: z.boolean().optional(),
 });
 
 const programSchema = z.object({

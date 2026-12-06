@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Overline, PrimaryButton, card } from '@/components/tracker/v2';
 import { TrChevLeftIcon, TrCheckIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { useFoodStore } from '@/store/foodStore';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { ACTIVITY_LEVELS, GOALS, PROTEIN_PER_KG, activityForSessions, buildTarget, estimateTarget, macroSplit, type BodyDetails, type Sex } from '@/engine/nutrition';
 import type { NutritionGoal } from '@/api/preferences';
 
@@ -17,7 +17,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 export function CalorieTargetScreen() {
   const navigation = useNavigation();
   const { target, body, bodyLoaded, ensure, saveTarget, saveBody } = useFoodStore();
-  const { sessions, runSessions } = useTrackerStore();
+  const { sessions, runSessions: allRuns } = useTrackerStore();
+  const runSessions = activeRuns(allRuns);
   useEffect(() => {
     ensure().catch(() => {});
   }, [ensure]);
@@ -28,6 +29,14 @@ export function CalorieTargetScreen() {
   const [activity, setActivity] = useState<number>(target?.activity ?? activityForSessions(sessionsPerWeek));
   const [goal, setGoal] = useState<NutritionGoal>(target?.goal ?? 'maintain');
   const [kcal, setKcal] = useState<number | null>(null);
+
+  // The basics were saved at sign-up — don't ask for them again, go straight to the goal.
+  const skippedBody = useRef(false);
+  useEffect(() => {
+    if (skippedBody.current || target || !body) return;
+    skippedBody.current = true;
+    setStep((s) => (s === 1 ? 2 : s));
+  }, [body, target]);
 
   // Once the account's saved details arrive, use them.
   useEffect(() => {
@@ -164,16 +173,12 @@ export function CalorieTargetScreen() {
             <View style={[card, styles.hero, { alignItems: 'center' }]}>
               <Overline>Hyvo estimate</Overline>
               <View style={styles.kcalRow}>
-                <Pressable style={styles.kBtn} onPress={() => setKcal(Math.max(1200, finalKcal - 50))} accessibilityLabel="50 kcal less">
-                  <Text style={styles.kBtnText}>−</Text>
-                </Pressable>
+                <HoldButton label="−" accessibilityLabel="50 kcal less" onStep={(m) => setKcal((k) => Math.max(1200, (k ?? est.kcal) - 50 * m))} />
                 <View style={{ alignItems: 'center' }}>
                   <Text style={styles.heroNum}>{fmt(finalKcal)}</Text>
                   <Text style={styles.heroSub}>kcal a day</Text>
                 </View>
-                <Pressable style={styles.kBtn} onPress={() => setKcal(Math.min(6000, finalKcal + 50))} accessibilityLabel="50 kcal more">
-                  <Text style={styles.kBtnText}>+</Text>
-                </Pressable>
+                <HoldButton label="+" accessibilityLabel="50 kcal more" onStep={(m) => setKcal((k) => Math.min(6000, (k ?? est.kcal) + 50 * m))} />
               </View>
               <Text style={styles.choiceSub}>
                 Steps of 50 kcal{kcal !== null && kcal !== est.kcal ? ' · ' : ''}
@@ -229,22 +234,70 @@ function CalcRow({ t, s, v, strong, last, color }: { t: string; s: string; v: st
   );
 }
 
+// A round button that keeps going while it is held, and speeds up the longer it is held.
+function HoldButton({ label, onStep, accessibilityLabel }: { label: string; onStep: (mult: number) => void; accessibilityLabel: string }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  const start = () => {
+    stop();
+    onStep(1);
+    const startedAt = Date.now();
+    const tick = () => {
+      const held = Date.now() - startedAt;
+      onStep(held > 2500 ? 10 : held > 1200 ? 5 : 1);
+      timer.current = setTimeout(tick, 90);
+    };
+    timer.current = setTimeout(tick, 420);
+  };
+  return (
+    <Pressable style={styles.kBtn} onPressIn={start} onPressOut={stop} accessibilityLabel={accessibilityLabel}>
+      <Text style={styles.kBtnText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Tap the number to type it, or press and hold − / + to run through the values.
 function Stepper({ label, value, unit, step, min, max, onChange }: { label: string; value: number; unit: string; step: number; min: number; max: number; onChange: (v: number) => void }) {
-  const set = (v: number) => onChange(Math.max(min, Math.min(max, Math.round(v * 10) / 10)));
+  const clamp = (v: number) => Math.max(min, Math.min(max, Number.isInteger(step) ? Math.round(v) : Math.round(v * 10) / 10));
+  const latest = useRef(value);
+  latest.current = value;
+  const [text, setText] = useState<string | null>(null);
+  const bump = (dir: 1 | -1) => (mult: number) => {
+    latest.current = clamp(latest.current + dir * step * mult);
+    onChange(latest.current);
+  };
+  const commit = () => {
+    const n = parseFloat((text ?? '').replace(',', '.'));
+    if (Number.isFinite(n)) onChange(clamp(n));
+    setText(null);
+  };
   return (
     <View style={[card, styles.field, styles.stepRow]}>
       <View style={{ flex: 1 }}>
         <Text style={styles.fieldLabel}>{label}</Text>
-        <Text style={styles.stepVal}>
-          {value} <Text style={styles.stepUnit}>{unit}</Text>
-        </Text>
+        <View style={styles.stepValRow}>
+          <TextInput
+            style={styles.stepInput}
+            value={text ?? String(value)}
+            onFocus={() => setText(String(value))}
+            onChangeText={setText}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            selectTextOnFocus
+            maxLength={5}
+            accessibilityLabel={`${label} in ${unit}`}
+          />
+          <Text style={styles.stepUnit}> {unit}</Text>
+        </View>
       </View>
-      <Pressable style={styles.kBtn} onPress={() => set(value - step)} accessibilityLabel={`${label} down`}>
-        <Text style={styles.kBtnText}>−</Text>
-      </Pressable>
-      <Pressable style={styles.kBtn} onPress={() => set(value + step)} accessibilityLabel={`${label} up`}>
-        <Text style={styles.kBtnText}>+</Text>
-      </Pressable>
+      <HoldButton label="−" onStep={bump(-1)} accessibilityLabel={`${label} down`} />
+      <HoldButton label="+" onStep={bump(1)} accessibilityLabel={`${label} up`} />
     </View>
   );
 }
@@ -273,7 +326,8 @@ const styles = StyleSheet.create({
   fieldLabel: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   fieldHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepVal: { fontFamily: fonts.bold, fontSize: 22, color: colors.text, marginTop: 2 },
+  stepValRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 2 },
+  stepInput: { fontFamily: fonts.bold, fontSize: 22, color: colors.text, minWidth: 56, padding: 0 },
   stepUnit: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted },
   kBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   kBtnText: { fontFamily: fonts.semiBold, fontSize: 22, color: colors.text, marginTop: -2 },

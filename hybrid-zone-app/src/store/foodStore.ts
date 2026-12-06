@@ -25,6 +25,7 @@ import {
 } from '@/api/food';
 import { getPreferences, savePreferences, type NutritionTarget } from '@/api/preferences';
 import { dayKey } from '@/engine/dates';
+import { useOnboardingStore } from '@/store/onboardingStore';
 import { mealForTime, sumMacros, type BodyDetails, type Sex } from '@/engine/nutrition';
 
 interface DayState {
@@ -143,6 +144,15 @@ export const useFoodStore = create<FoodStore>((set, get) => ({
     if (answers.status === 'fulfilled' && answers.value) {
       const a = answers.value;
       set({ body: { weightKg: a.weightKg ?? 70, heightCm: a.heightCm ?? 170, age: a.age ?? 25, sex: (a.sex as Sex | null) ?? null } });
+    } else {
+      // The quiz answers never reached the account (offline at sign-up?) — use what was just
+      // entered on this phone and upload it now, so the Food page doesn't ask again.
+      const q = useOnboardingStore.getState();
+      if (q.weightKg && q.heightCm && q.age) {
+        const mine = { weightKg: q.weightKg, heightCm: q.heightCm, age: q.age, sex: q.sex };
+        set({ body: mine });
+        saveOnboardingBody(mine).catch(() => {});
+      }
     }
     set({ bodyLoaded: true });
     if (saved.status === 'fulfilled') set({ saved: saved.value });

@@ -89,7 +89,9 @@ ${PROGRAM_DISCLAIMER}`, [
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Choose your program" tall zIndex={60}>
+    <Sheet visible={visible} onClose={onClose} title="Choose your program" tall zIndex={60} footer={
+      <PrimaryButton label={!selDef || selDef.id === current ? `Keep ${selDef?.name ?? 'current program'}` : selDef.id === 'custom' ? 'Build my own' : `Switch to ${selDef.name}`} onPress={confirm} />
+    }>
       <Text style={styles.lead}>Your plan and schedule update instantly. You can edit any program after.</Text>
       <View style={styles.grid}>
         {PROGRAMS.map((p) => {
@@ -123,7 +125,6 @@ ${PROGRAM_DISCLAIMER}`, [
           );
         })}
       </View>
-      <PrimaryButton label={!selDef || selDef.id === current ? `Keep ${selDef?.name ?? 'current program'}` : selDef.id === 'custom' ? 'Build my own' : `Switch to ${selDef.name}`} onPress={confirm} />
     </Sheet>
   );
 }

@@ -1,7 +1,7 @@
 // Feeds the iPhone home-screen widgets (targets/widgets): a small JSON snapshot in the
 // shared App Group, refreshed whenever workouts, runs, food or Health data change.
 import { AppState, Platform } from 'react-native';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { useFoodStore } from '@/store/foodStore';
 import { useHealthStore } from '@/store/healthStore';
 import { dayKey, startOfDay, startOfWeekMonday } from './dates';
@@ -83,14 +83,14 @@ function snapshot() {
     },
     week: {
       done: acts.filter((a) => a.date >= monday).length,
-      planned: Object.keys(activeSessions(t.sessions)).length + Object.keys(t.runSessions).length,
+      planned: Object.keys(activeSessions(t.sessions)).length + Object.keys(activeRuns(t.runSessions)).length,
       lifts: weekLogs.length,
       runs: weekRuns.length,
       tonnes: Math.round(weekLogs.reduce((n, l) => n + l.sets.reduce((m, x) => m + x.weight * x.reps, 0), 0) / 100) / 10,
       km: Math.round(weekRuns.reduce((n, a) => n + (a.runStats?.distance ?? 0), 0) * 10) / 10,
       bars,
-      steps: h?.steps ?? null,
-      sleepMin: h?.sleepMinutes ?? null,
+      steps: h?.steps != null ? Math.round(h.steps) : null,
+      sleepMin: h?.sleepMinutes != null ? Math.round(h.sleepMinutes) : null,
       rhr: h?.restingHeartRate ? Math.round(h.restingHeartRate) : null,
       burned: h?.activeCalories != null ? Math.round(h.activeCalories) : null,
     },
@@ -124,6 +124,9 @@ let started = false;
 export function startWidgetSync(): void {
   if (started || Platform.OS !== 'ios') return;
   started = true;
+  // The account is usually loaded before this runs, so push a first snapshot right away
+  // instead of waiting for the next store change.
+  schedule();
   useTrackerStore.subscribe((s, p) => {
     if (s.activities !== p.activities || s.sessions !== p.sessions || s.runSessions !== p.runSessions || s.accountLoaded !== p.accountLoaded) schedule();
   });

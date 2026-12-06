@@ -24,6 +24,7 @@ export interface ProgramRunDayPayload {
   zoneTag: string;
   zoneDetail: string;
   effort: string;
+  paused?: boolean;
 }
 
 export interface ProgramPayload {

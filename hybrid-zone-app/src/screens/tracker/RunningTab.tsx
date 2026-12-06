@@ -10,7 +10,7 @@ import { TrPlayIcon, TrRunSmallIcon, TrSlidersIcon } from '@/icons';
 import { colors, fonts, typography } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP } from '@/engine/calendar';
 import { addDays, shortDate, startOfWeekMonday } from '@/engine/dates';
-import { useTrackerStore, sortedMetrics } from '@/store/trackerStore';
+import { useTrackerStore, sortedMetrics, activeRuns } from '@/store/trackerStore';
 import { fmtDistance, fmtPaceFromSecPerKm, UnitSystem } from '@/engine/units';
 import { activityWhen } from '@/engine/records';
 import { useMetrics } from '@/hooks/useStats';
@@ -22,8 +22,9 @@ const SNAP_BAR_H = 84;
 
 export function RunningTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { runSessions, viewDay, isViewingToday, enabled, order, setOverviewContext, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail } =
+  const { runSessions: allRuns, viewDay, isViewingToday, enabled, order, setOverviewContext, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail } =
     useTrackerStore();
+  const runSessions = activeRuns(allRuns);
 
   const viewRun = runSessions[viewDay] || null;
   const dayLabel = isViewingToday() ? 'Today' : DAY_FULL_MAP[viewDay];

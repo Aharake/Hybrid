@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { useHealthStore } from '@/store/healthStore';
 import { useFoodStore } from '@/store/foodStore';
 import { dayKey } from '@/engine/dates';
@@ -9,7 +9,8 @@ import type { StatsData } from '@/engine/homeStats';
 // Everything the Home stats blocks read, in one object. Loads the last year of food
 // totals and body weights once.
 export function useHomeStatsData(): StatsData {
-  const { activities, workoutLogs, sessions, runSessions, weeklyGoal } = useTrackerStore();
+  const { activities, workoutLogs, sessions, runSessions: allRuns, weeklyGoal } = useTrackerStore();
+  const runSessions = useMemo(() => activeRuns(allRuns), [allRuns]);
   const health = useHealthStore((s) => s.snapshot);
   const { summary, days, target, weights, ensure, loadSummary, loadWeights } = useFoodStore();
 

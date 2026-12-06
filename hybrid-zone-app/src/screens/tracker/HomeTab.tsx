@@ -3,16 +3,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarWeekWidget } from '@/components/tracker/CalendarWeekWidget';
+import { DayArc, currentAbsDay, selectAbsDay } from '@/components/tracker/DayArc';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { MetricDetailSheet } from '@/components/tracker/MetricDetailSheet';
 import { StatBlock } from '@/components/tracker/StatBlock';
 import { CalendarPanel } from '@/screens/tracker/ActivityCalendarScreen';
-import { Ring, Segmented, TintIcon, card } from '@/components/tracker/v2';
+import { Segmented, TintIcon, card } from '@/components/tracker/v2';
 import { NavRunIcon, NavWorkoutIcon, TrChevRightIcon, TrPlayIcon, TrPlusIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP, DAY_LABELS, FULL_TO_DAY_LABEL, type DayLabel } from '@/engine/calendar';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { useAuthStore } from '@/store/authStore';
 import { useFoodStore } from '@/store/foodStore';
 import { useHealthStore } from '@/store/healthStore';
@@ -61,7 +61,7 @@ export function HomeTab() {
           </Pressable>
         </View>
 
-        {homeView !== 'calendar' && <CalendarWeekWidget />}
+        {homeView !== 'calendar' && <DayArc />}
 
         <Segmented
           options={[
@@ -87,8 +87,9 @@ export function HomeTab() {
 
 function TodayView() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { sessions, runSessions, viewDay, isViewingToday, activities, workoutLogs, unitSystem, workout, activeSessionKey, setActiveSessionKey, startWorkout, openRunTracker, getActivityRoute, openActivityDetail } =
+  const { sessions, runSessions: allRuns, viewDay, isViewingToday, activities, workoutLogs, unitSystem, workout, activeSessionKey, setActiveSessionKey, startWorkout, openRunTracker, getActivityRoute, openActivityDetail } =
     useTrackerStore();
+  const runSessions = useMemo(() => activeRuns(allRuns), [allRuns]);
   const steps = useHealthStore((s) => s.snapshot?.steps ?? null);
   const { target, totalsFor, ensure } = useFoodStore();
   const stepGoal = useTrackerStore((s) => s.weeklyGoal.stepGoal) || 10_000;
@@ -114,6 +115,9 @@ function TodayView() {
     return d.getTime();
   })();
   const doneWeek = activities.filter((a) => (a.type === 'strength' || a.type === 'running') && a.date >= weekStart).length;
+  // One bar per session this week: green lift, blue run, grey still to do.
+  const doneKinds = activities.filter((a) => (a.type === 'strength' || a.type === 'running') && a.date >= weekStart).map((a) => (a.type === 'running' ? colors.running : colors.strength));
+  const segs = [...doneKinds, ...Array.from({ length: Math.max(0, planned - doneKinds.length) }, () => colors.track)].slice(0, 10);
   const logged = activities.filter((a) => a.type === 'strength' || a.type === 'running').length;
   const eaten = totalsFor(dayKey(Date.now())).kcal;
 
@@ -138,7 +142,7 @@ function TodayView() {
       if (lk || r) {
         const when = i === 1 ? 'Tomorrow' : DAY_FULL_MAP[d];
         const what = lk ? `${lk} · ${live[lk].exercises.length} exercises` : `${r!.type} · ${fmtDistance(r!.distance, unitSystem)}`;
-        return { when, what };
+        return { when, what, ahead: i, run: !lk };
       }
     }
     return null;
@@ -158,32 +162,43 @@ function TodayView() {
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={[card, styles.weekCard]}>
-        <Ring size={64} stroke={7} progress={planned ? doneWeek / planned : 0} color={colors.text}>
-          <Text style={styles.ringNum}>
-            {doneWeek}
-            <Text style={styles.ringOf}>/{planned}</Text>
-          </Text>
-        </Ring>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardTitle}>Sessions this week</Text>
-          <Text style={styles.cardSub}>{planned ? (doneWeek >= planned ? 'All done — nice week' : `${planned - doneWeek} to go`) : 'Set up your program on the Workout tab'}</Text>
-        </View>
+      <View style={styles.big}>
+        <Text style={styles.bigNum}>
+          {doneWeek}
+          <Text style={styles.bigOf}>/{planned}</Text>
+        </Text>
+        <Text style={styles.bigSub}>{planned ? `Sessions this week · ${doneWeek >= planned ? 'all done' : `${planned - doneWeek} to go`}` : 'Set up your program on the Workout tab'}</Text>
+        {segs.length > 0 && (
+          <View style={styles.segs}>
+            {segs.map((c, i) => (
+              <View key={i} style={[styles.seg, { backgroundColor: c }]} />
+            ))}
+          </View>
+        )}
       </View>
 
       <View style={styles.tiles}>
         <Pressable style={[card, styles.tile]} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'FoodTab' }] })}>
-          <Text style={styles.tileLbl}>{target ? 'Calories left' : 'Calories'}</Text>
+          <View style={styles.tileHead}>
+            <View style={[styles.tileDot, { backgroundColor: colors.protein }]} />
+            <Text style={styles.tileLbl}>{target ? 'Calories left' : 'Calories'}</Text>
+          </View>
           <Text style={styles.tileVal}>{target ? fmt(Math.max(0, target.kcal - eaten)) : fmt(eaten)}</Text>
           <Text style={styles.tileSub}>{target ? `of ${fmt(target.kcal)} kcal` : 'eaten today'}</Text>
         </Pressable>
         <View style={[card, styles.tile]}>
-          <Text style={styles.tileLbl}>Steps</Text>
+          <View style={styles.tileHead}>
+            <View style={[styles.tileDot, { backgroundColor: colors.text }]} />
+            <Text style={styles.tileLbl}>Steps</Text>
+          </View>
           <Text style={styles.tileVal}>{steps != null ? fmt(steps) : '—'}</Text>
           <Text style={styles.tileSub}>of {fmt(stepGoal)}</Text>
         </View>
         <View style={[card, styles.tile]}>
-          <Text style={styles.tileLbl}>Logged</Text>
+          <View style={styles.tileHead}>
+            <View style={[styles.tileDot, { backgroundColor: colors.strength }]} />
+            <Text style={styles.tileLbl}>Logged</Text>
+          </View>
           <Text style={styles.tileVal}>{fmt(logged)}</Text>
           <Text style={styles.tileSub}>Total workouts</Text>
         </View>
@@ -268,12 +283,18 @@ function TodayView() {
       )}
 
       {upNext && (
-        <View style={[card, styles.nextRow]}>
-          <Text style={styles.nextWhen}>Up next · {upNext.when}</Text>
-          <Text style={styles.nextWhat} numberOfLines={1}>
-            {upNext.what}
-          </Text>
-        </View>
+        <Pressable style={[card, styles.nextRow]} onPress={() => selectAbsDay(currentAbsDay() + upNext.ahead)} accessibilityRole="button">
+          <TintIcon tint={upNext.run ? colors.runTint : colors.strengthTint}>
+            {upNext.run ? <NavRunIcon size={18} color={colors.running} /> : <NavWorkoutIcon size={18} color={colors.strength} />}
+          </TintIcon>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.nextWhen}>Up next · {upNext.when}</Text>
+            <Text style={styles.nextWhat} numberOfLines={1}>
+              {upNext.what}
+            </Text>
+          </View>
+          <TrChevRightIcon size={14} color={colors.faint} />
+        </Pressable>
       )}
 
       <View style={styles.sectionHead}>
@@ -285,10 +306,11 @@ function TodayView() {
       {activities.length === 0 ? (
         <Text style={styles.empty}>Your workouts and runs will show up here.</Text>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={[card, styles.recentCard]}>
           {activities.slice(0, 3).map((a, i) => (
             <RecentRow
               key={i}
+              first={i === 0}
               a={a}
               unitSystem={unitSystem}
               onPress={() => {
@@ -305,14 +327,14 @@ function TodayView() {
   );
 }
 
-function RecentRow({ a, unitSystem, onPress }: { a: ActivityItem; unitSystem: UnitSystem; onPress: () => void }) {
+function RecentRow({ a, unitSystem, onPress, first }: { a: ActivityItem; unitSystem: UnitSystem; onPress: () => void; first?: boolean }) {
   const lift = a.type === 'strength';
   const mins = lift ? a.strengthStats?.duration ?? null : a.runStats?.duration ?? a.otherStats?.duration ?? null;
   const volume = lift ? (a.strengthStats?.exercises ?? []).reduce((n, e) => n + e.sets.reduce((m, s) => m + s.weight * s.reps, 0), 0) : 0;
   const value = lift ? (volume > 0 ? `${fmt(volume)}` : '') : a.runStats ? fmtDistance(a.runStats.distance, unitSystem).replace(/ (km|mi)$/, '') : '';
   const unit = lift ? (volume > 0 ? ' kg' : '') : a.runStats ? (unitSystem === 'imperial' ? ' mi' : ' km') : '';
   return (
-    <Pressable style={[card, styles.recent]} onPress={onPress}>
+    <Pressable style={[styles.recent, !first && styles.recentDivider]} onPress={onPress}>
       <TintIcon tint={lift ? colors.strengthTint : colors.runTint}>{lift ? <NavWorkoutIcon size={18} color={colors.strength} /> : <NavRunIcon size={18} color={colors.running} />}</TintIcon>
       <View style={{ flex: 1 }}>
         <Text style={styles.recentTitle} numberOfLines={1}>
@@ -403,9 +425,14 @@ const styles = StyleSheet.create({
   roundBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   accountBtn: { borderWidth: 1, borderColor: colors.line },
   accountInitial: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
-  weekCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22 },
-  ringNum: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
-  ringOf: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  big: { alignItems: 'center', gap: 10, marginTop: 2 },
+  bigNum: { fontFamily: fonts.semiBold, fontSize: 88, letterSpacing: -4, lineHeight: 92, color: colors.text },
+  bigOf: { color: colors.faint },
+  bigSub: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted },
+  segs: { width: 200, flexDirection: 'row', gap: 5 },
+  seg: { flex: 1, height: 8, borderRadius: 4 },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tileDot: { width: 6, height: 6, borderRadius: 3 },
   cardTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   cardSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, marginTop: 2 },
   tiles: { flexDirection: 'row', gap: 10 },
@@ -419,7 +446,7 @@ const styles = StyleSheet.create({
   todayDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.strength },
   todayBadgeText: { fontFamily: fonts.bold, fontSize: 10.5, letterSpacing: 1.3, color: colors.onLight },
   todayWeek: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.subtle },
-  todayTitle: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.8, color: colors.onLight, marginTop: 6 },
+  todayTitle: { fontFamily: fonts.bold, fontSize: 28, letterSpacing: -0.84, color: colors.onLight, marginTop: 6 },
   todayMeta: { fontFamily: fonts.medium, fontSize: 13, color: colors.subtle },
   todayList: { marginTop: 8 },
   todayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
@@ -431,14 +458,16 @@ const styles = StyleSheet.create({
   todayBtn: { marginTop: 10, height: 52, borderRadius: 26, backgroundColor: colors.onLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   todayBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   restCard: { padding: 18, borderRadius: 26 },
-  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18 },
-  nextWhen: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted },
-  nextWhat: { flex: 1, textAlign: 'right', fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20 },
+  nextWhen: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  nextWhat: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginTop: 1 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8, paddingHorizontal: 4 },
   section: { fontFamily: fonts.semiBold, fontSize: 20, color: colors.text },
   seeAll: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, paddingHorizontal: 4 },
-  recent: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
+  recentCard: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 4 },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  recentDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   recentTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   recentSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 2 },
   recentVal: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },

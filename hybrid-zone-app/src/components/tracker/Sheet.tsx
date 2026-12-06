@@ -12,12 +12,14 @@ interface Props {
   headerExtra?: React.ReactNode; // for headers with more than a plain title (e.g. swap's subtitle)
   // False for a sheet that has to be answered (no close button, back button ignored).
   dismissible?: boolean;
+  // Pinned under the scrolling content, so the main button never has to be scrolled to.
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
 // Matches Tracker (new).html's .sheet-scrim / .sheet — the bottom-sheet chrome
 // shared by every overlay/sheet in the new design.
-export function Sheet({ visible, onClose, title, tall, zIndex = 30, headerExtra, dismissible = true, children }: Props) {
+export function Sheet({ visible, onClose, title, tall, zIndex = 30, headerExtra, dismissible = true, footer, children }: Props) {
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -44,6 +46,7 @@ export function Sheet({ visible, onClose, title, tall, zIndex = 30, headerExtra,
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -57,4 +60,5 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.medium, fontSize: 18, color: colors.text },
   closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   content: { gap: 16, paddingBottom: 8 },
+  footer: { paddingTop: 12 },
 });

@@ -5,7 +5,7 @@ import { BarbellIcon, RunIcon, TrStepsIcon } from '@/icons';
 import { Sheet } from './Sheet';
 import { DialGauge } from './RingGraphics';
 import { MiniRing } from './MiniRing';
-import { useTrackerStore } from '@/store/trackerStore';
+import { useTrackerStore, activeRuns } from '@/store/trackerStore';
 import { useHealthStore } from '@/store/healthStore';
 import { healthSourceName } from '@/engine/health';
 import { plannedCounts } from '@/engine/stats';
@@ -51,7 +51,8 @@ function Row({
 // ring (lifts always do; running and steps are optional) and the daily step
 // target. Until it's been completed once, the Home ring shows no data.
 export function GoalSetupSheet() {
-  const { goalSetupOpen, closeGoalSetup, weeklyGoal, setWeeklyGoal, sessions, runSessions } = useTrackerStore();
+  const { goalSetupOpen, closeGoalSetup, weeklyGoal, setWeeklyGoal, sessions, runSessions: allRuns } = useTrackerStore();
+  const runSessions = activeRuns(allRuns);
   const { supported, connected, connect } = useHealthStore();
   const planned = plannedCounts(sessions, runSessions);
   const editing = weeklyGoal.onboarded;

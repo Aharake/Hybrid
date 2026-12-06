@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { DayLabel, FULL_TO_DAY_LABEL, getWeekDays, weekRangeLabel } from '@/engine/calendar';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
@@ -12,7 +12,8 @@ import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 // Strength, and Running (same view state, shared store fields).
 export function CalendarWeekWidget() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { viewWeekOffset, viewDay, sessions, runSessions, selectDay, shiftWeek, resetToToday, isViewingToday } = useTrackerStore();
+  const { viewWeekOffset, viewDay, sessions, runSessions: allRuns, selectDay, shiftWeek, resetToToday, isViewingToday } = useTrackerStore();
+  const runSessions = activeRuns(allRuns);
   const strengthDays = new Set(
     Object.values(activeSessions(sessions))
       .map((s) => FULL_TO_DAY_LABEL[s.day])

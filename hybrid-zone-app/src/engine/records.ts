@@ -4,6 +4,7 @@ import type { RoutePoint } from './gps';
 import { daysBetween, relativeWhen } from './dates';
 import type { MuscleGroupKey } from './exerciseLibrary';
 import { fmtDistance, type UnitSystem } from './units';
+import type { DayLabel } from './calendar';
 
 export type { MuscleGroupKey };
 export type SessionKey = string;
@@ -35,6 +36,7 @@ export interface RunSessionPlan {
   zoneTag: string;
   zoneDetail: string;
   effort: string;
+  paused?: boolean; // switched off in Arrange: kept in the plan but not scheduled
 }
 
 // A saved strength workout: what was lifted, and when.
@@ -174,4 +176,14 @@ export function summaryFromStrengthActivity(a: ActivityItem): WorkoutSummaryData
     volumeKg: all.reduce((n, s) => n + s.weight * s.reps, 0),
     exerciseSets: ss.exercises.map((e) => ({ name: e.name, sets: e.sets })),
   };
+}
+
+// The runs that are switched on (Arrange can pause one without deleting it).
+export function activeRuns(runs: Partial<Record<DayLabel, RunSessionPlan>>): Partial<Record<DayLabel, RunSessionPlan>> {
+  const out: Partial<Record<DayLabel, RunSessionPlan>> = {};
+  (Object.keys(runs) as DayLabel[]).forEach((d) => {
+    const r = runs[d];
+    if (r && !r.paused) out[d] = r;
+  });
+  return out;
 }

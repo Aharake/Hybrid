@@ -36,6 +36,7 @@ import { buildRunPlans } from '@/engine/programBuilder';
 import { programSessionNames, type WeekPlan } from '@/engine/programEngine';
 import { useHealthStore } from '@/store/healthStore';
 
+export { activeRuns } from '@/engine/records';
 export { EXERCISE_POOL };
 export type { ActivityItem, ActivityType, MuscleGroupKey, RunSessionPlan, Session, SessionExercise, SessionKey, CardioRecord, WorkoutLogRecord };
 export type { BadgeItem } from '@/engine/achievements';
@@ -120,7 +121,7 @@ function persistProgram(
     })),
     runDays: (Object.keys(runSessions) as DayLabel[]).map((day) => {
       const rd = runSessions[day] as RunSessionPlan;
-      return { day, type: rd.type, distance: rd.distance, duration: rd.duration, pace: rd.pace, zoneTag: rd.zoneTag, zoneDetail: rd.zoneDetail, effort: rd.effort };
+      return { day, type: rd.type, distance: rd.distance, duration: rd.duration, pace: rd.pace, zoneTag: rd.zoneTag, zoneDetail: rd.zoneDetail, effort: rd.effort, paused: !!rd.paused };
     }),
   };
   saveProgram(payload)
@@ -679,6 +680,9 @@ export interface TrackerStore {
   // each new week (updates set counts and runs, keeps the person's swaps and extras).
   applyProgramPlan: (plan: WeekPlan, mode: 'replace' | 'sync') => void;
   toggleSessionPaused: (key: SessionKey) => void;
+  // The whole week, lifts and runs together (ids are a session key, or "run:Mon"): the items swap onto each other's days.
+  reorderWeek: (ids: string[]) => void;
+  toggleRunPaused: (day: DayLabel) => void;
   // Exercises switched off for this workout only (cleared when it ends).
   skippedExercises: string[];
   toggleExerciseSkipped: (exId: string) => void;
@@ -937,6 +941,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
             zoneTag: rd.zoneTag,
             zoneDetail: rd.zoneDetail,
             effort: rd.effort,
+            paused: !!rd.paused,
           };
         });
         set((s) => ({
@@ -1644,6 +1649,44 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     const keepActive = get().activeSessionKey;
     get().setProgram(withPreviousWeights(sortSessionsByDay(next), get().workoutLogs), plan.runs, plan.programId, true);
     if (mode === 'sync' && next[keepActive]) set({ activeSessionKey: keepActive });
+  },
+  reorderWeek: (ids) => {
+    const { sessions, runSessions } = get();
+    const dayOf = (id: string): DayLabel | null => (id.startsWith('run:') ? (id.slice(4) as DayLabel) : (FULL_TO_DAY_LABEL[sessions[id]?.day] ?? null));
+    const known = ids.filter((id) => dayOf(id));
+    const days = known.map((id) => dayOf(id) as DayLabel).sort((a, b) => DAY_LABELS.indexOf(a) - DAY_LABELS.indexOf(b));
+    const nextSessions: Record<SessionKey, Session> = { ...sessions };
+    const nextRuns: Partial<Record<DayLabel, RunSessionPlan>> = {};
+    const takenRunDays = new Set<DayLabel>();
+    known.forEach((id, i) => {
+      let day = days[i];
+      if (id.startsWith('run:')) {
+        const plan = runSessions[id.slice(4) as DayLabel];
+        if (!plan) return;
+        // One run per day: if two land together, the later one moves to the next free day.
+        let n = 0;
+        while (takenRunDays.has(day) && n < 7) {
+          day = DAY_LABELS[(DAY_LABELS.indexOf(day) + 1) % 7];
+          n += 1;
+        }
+        takenRunDays.add(day);
+        nextRuns[day] = plan;
+      } else if (sessions[id]) {
+        nextSessions[id] = { ...sessions[id], day: DAY_FULL_MAP[day] };
+      }
+    });
+    // Runs that were not part of the list stay where they are.
+    (Object.keys(runSessions) as DayLabel[]).forEach((d) => {
+      if (!known.includes(`run:${d}`) && !nextRuns[d]) nextRuns[d] = runSessions[d];
+    });
+    set({ sessions: sortSessionsByDay(nextSessions), runSessions: nextRuns });
+    persistProgram(get().sessions, get().runSessions);
+  },
+  toggleRunPaused: (day) => {
+    const run = get().runSessions[day];
+    if (!run) return;
+    set((s) => ({ runSessions: { ...s.runSessions, [day]: { ...run, paused: !run.paused } } }));
+    persistProgram(get().sessions, get().runSessions);
   },
   toggleSessionPaused: (key) => {
     const session = get().sessions[key];

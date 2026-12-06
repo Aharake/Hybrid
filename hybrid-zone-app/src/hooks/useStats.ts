@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useTrackerStore } from '@/store/trackerStore';
+import { useTrackerStore, activeRuns } from '@/store/trackerStore';
 import { useHealthStore } from '@/store/healthStore';
 import { StatsInput, computeMetrics, computeRings, computeAccountStats, MetricBook } from '@/engine/stats';
 import { computeFirsts, computeMilestones, computeRecords } from '@/engine/achievements';
@@ -10,7 +10,8 @@ export function useStatsInput(): StatsInput {
   const activities = useTrackerStore((s) => s.activities);
   const workoutLogs = useTrackerStore((s) => s.workoutLogs);
   const sessions = useTrackerStore((s) => s.sessions);
-  const runSessions = useTrackerStore((s) => s.runSessions);
+  const allRuns = useTrackerStore((s) => s.runSessions);
+  const runSessions = useMemo(() => activeRuns(allRuns), [allRuns]);
   const unitSystem = useTrackerStore((s) => s.unitSystem);
   const programCreatedAt = useTrackerStore((s) => s.programCreatedAt);
   const weeklyGoal = useTrackerStore((s) => s.weeklyGoal);

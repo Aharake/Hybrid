@@ -11,7 +11,7 @@ import { colors, fonts } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP, DAY_LABELS, getTodayShort } from '@/engine/calendar';
 import { startOfWeekMonday } from '@/engine/dates';
 import { fmtDistance } from '@/engine/units';
-import { useTrackerStore } from '@/store/trackerStore';
+import { useTrackerStore, activeRuns } from '@/store/trackerStore';
 import { useProgramInfo, useProgramStore } from '@/hooks/useProgramInfo';
 import { DAY_NOTES, PROGRAM_DISCLAIMER } from '@/engine/programData';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
@@ -19,7 +19,8 @@ import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 // The week of your program, day by day: lifts, runs and rest days.
 export function YourProgramScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { sessions, runSessions, unitSystem, workout, setActiveSessionKey, startWorkout, openProgramEditor, openRunTracker } = useTrackerStore();
+  const { sessions, runSessions: allRuns, unitSystem, workout, setActiveSessionKey, startWorkout, openProgramEditor, openRunTracker } = useTrackerStore();
+  const runSessions = activeRuns(allRuns);
   const program = useProgramInfo();
   const programId = useProgramStore((s) => s.meta?.id);
   const notes = (programId && DAY_NOTES[programId as keyof typeof DAY_NOTES]) || {};

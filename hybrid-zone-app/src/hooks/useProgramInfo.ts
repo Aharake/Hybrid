@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { getPreferences, savePreferences } from '@/api/preferences';
-import { useTrackerStore, activeSessions } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { programById, type ProgramDef, type ProgramId } from '@/engine/programs';
 import { isBuiltin, weekPlan, type WeekPlan } from '@/engine/programEngine';
 import { PROGRAM_DATA } from '@/engine/programData';
@@ -67,7 +67,8 @@ let syncing = false;
 // more than 7 days off (the programs' "missed session" rule).
 export function useProgramInfo(): ProgramInfo {
   const { meta, load, update } = useProgramStore();
-  const { sessions, runSessions, programCreatedAt, workoutLogs, activities, accountLoaded, workout, applyProgramPlan } = useTrackerStore();
+  const { sessions, runSessions: allRuns, programCreatedAt, workoutLogs, activities, accountLoaded, workout, applyProgramPlan } = useTrackerStore();
+  const runSessions = activeRuns(allRuns);
   useEffect(() => {
     load().catch(() => {});
   }, [load]);
