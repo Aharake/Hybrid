@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,7 +7,8 @@ import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { AddSetSheet } from '@/components/tracker/AddSetSheet';
 import { Sheet } from '@/components/tracker/Sheet';
 import { ChooseProgramSheet, programIcon } from '@/components/tracker/ChooseProgramSheet';
-import { Bar, PageTitleParts, RoundButton, card } from '@/components/tracker/v2';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { PageTitleParts, RoundButton, card } from '@/components/tracker/v2';
 import { NavWorkoutIcon, TrChartIcon, TrCheckIcon, TrChevRightIcon, TrHistoryIcon, TrPlayIcon, TrPlusIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP, getTodayShort } from '@/engine/calendar';
@@ -15,6 +16,7 @@ import { buildExerciseHistory } from '@/engine/exerciseHistory';
 import { useTrackerStore, activeSessions, type SessionKey } from '@/store/trackerStore';
 import { useProgramInfo } from '@/hooks/useProgramInfo';
 import { liftTarget } from '@/engine/programEngine';
+import { computeProgress } from '@/engine/progress';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
 // Workout tab: your program, today's workout (or swap in another day's), and quick
@@ -26,6 +28,12 @@ export function StrengthTab() {
   const [changeOpen, setChangeOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [swapKey, setSwapKey] = useState<SessionKey | null>(null);
+  // The three lifts that have gained the most (last 90 days, else all time).
+  const topLifts = useMemo(() => {
+    const recent = computeProgress(workoutLogs, 90).exercises;
+    const list = recent.length ? recent : computeProgress(workoutLogs, null).exercises;
+    return list.filter((e) => e.pct > 0).slice(0, 3);
+  }, [workoutLogs]);
 
   const live = activeSessions(sessions);
   const todayFull = DAY_FULL_MAP[getTodayShort()];
@@ -34,6 +42,7 @@ export function StrengthTab() {
   const sess = todayKey ? live[todayKey] : null;
   const groups = sess ? sess.muscleGroups.map((m) => m.name).join(', ') : '';
   const resuming = workout.active && activeSessionKey === todayKey;
+  const accent = program.def?.accent ?? colors.strength;
 
   const start = () => {
     if (!todayKey) return;
@@ -68,24 +77,44 @@ export function StrengthTab() {
 
         {/* Program */}
         <Pressable style={[card, styles.program]} onPress={() => navigation.navigate('YourProgram')} accessibilityRole="button" accessibilityHint="Opens your program">
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+            <Defs>
+              <RadialGradient id="prog-glow" cx="100%" cy="0%" r="75%">
+                <Stop offset="0" stopColor={accent} stopOpacity={0.34} />
+                <Stop offset="1" stopColor={accent} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow)" />
+          </Svg>
           <View style={styles.programTop}>
-            <View style={[styles.badge, { backgroundColor: program.def ? `${program.def.accent}24` : colors.strengthTint }]}>
-              {program.def ? programIcon(program.def, 20) : <NavWorkoutIcon size={20} color={colors.strength} />}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.overline}>Your program</Text>
-              <Text style={styles.programName}>{program.name}</Text>
-            </View>
+            <Text style={styles.overline}>Your program</Text>
             <Pressable style={styles.changeBtn} onPress={() => setChangeOpen(true)} accessibilityRole="button">
               <Text style={styles.changeText}>Change</Text>
             </Pressable>
           </View>
-          <Text style={styles.programMeta}>
-            Week {program.week}
-            {program.weeks ? ` of ${program.weeks}` : ''} · {program.lifts} {program.lifts === 1 ? 'lift' : 'lifts'}
-            {program.runs ? ` + ${program.runs} ${program.runs === 1 ? 'run' : 'runs'}` : ''}
-          </Text>
-          {!!program.weeks && <Bar progress={program.progress} color={program.def?.accent ?? colors.strength} />}
+          <View style={styles.programMain}>
+            <View style={[styles.badge, { backgroundColor: `${accent}24` }]}>
+              {program.def ? programIcon(program.def, 24) : <NavWorkoutIcon size={24} color={colors.strength} />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.programName} numberOfLines={1}>
+                {program.name}
+              </Text>
+              <Text style={styles.programMeta}>
+                Week {program.week}
+                {program.weeks ? ` of ${program.weeks}` : ''} · {program.lifts} {program.lifts === 1 ? 'lift' : 'lifts'}
+                {program.runs ? ` + ${program.runs} ${program.runs === 1 ? 'run' : 'runs'}` : ''}
+              </Text>
+            </View>
+            <TrChevRightIcon size={18} color={colors.subtle} />
+          </View>
+          {!!program.weeks && (
+            <View style={styles.weekBars}>
+              {Array.from({ length: program.weeks }, (_, i) => (
+                <View key={i} style={[styles.weekBar, { backgroundColor: i + 1 < program.week ? accent : i + 1 === program.week ? `${accent}80` : colors.line }]} />
+              ))}
+            </View>
+          )}
         </Pressable>
 
         {/* Today */}
@@ -128,7 +157,7 @@ export function StrengthTab() {
             </Pressable>
           </View>
         ) : (
-          <View style={[card, styles.rest]}>
+          <View style={styles.rest}>
             <Text style={styles.restTitle}>Rest day</Text>
             <Text style={styles.restSub}>Nothing scheduled today. Swap in another day's workout, or start an empty one.</Text>
             {Object.keys(live).length > 0 && (
@@ -157,9 +186,27 @@ export function StrengthTab() {
           </Pressable>
         </View>
 
-        <Pressable style={[card, styles.link]} onPress={() => navigation.navigate('Progress')}>
-          <Text style={styles.linkText}>Progress</Text>
-          <TrChevRightIcon size={14} color={colors.faint} />
+        <Pressable style={[card, styles.progressCard]} onPress={() => navigation.navigate('Progress')} accessibilityRole="button" accessibilityHint="Opens your full progress">
+          <View style={styles.progressHead}>
+            <Text style={styles.linkText}>Progress</Text>
+            <TrChevRightIcon size={14} color={colors.faint} />
+          </View>
+          {topLifts.length === 0 ? (
+            <Text style={styles.restSub2}>Log the same lift in two workouts and your top progress shows up here.</Text>
+          ) : (
+            <View style={{ gap: 2 }}>
+              <Text style={styles.progressSub}>Your top {topLifts.length === 1 ? 'lift' : `${topLifts.length} lifts`}</Text>
+              {topLifts.map((e, i) => (
+                <View key={e.name} style={[styles.progressRow, i > 0 && styles.progressDivider]}>
+                  <Text style={styles.progressRank}>{i + 1}</Text>
+                  <Text style={styles.progressName} numberOfLines={1}>
+                    {e.name}
+                  </Text>
+                  <Text style={styles.progressPct}>+{e.pct}%</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </Pressable>
       </ScrollView>
       <TrackerTabBar active="StrengthTab" />
@@ -196,13 +243,16 @@ export function StrengthTab() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 12 },
-  program: { padding: 16, gap: 10, borderRadius: 24 },
-  programTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  program: { padding: 18, gap: 14, borderRadius: 28, overflow: 'hidden' },
+  programTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  programMain: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  weekBars: { flexDirection: 'row', gap: 3 },
+  weekBar: { flex: 1, height: 6, borderRadius: 3 },
+  badge: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   overline: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted },
-  programName: { fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.44, color: colors.text, marginTop: 1 },
-  programMeta: { fontFamily: fonts.medium, fontSize: 13, color: colors.subtle },
-  changeBtn: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
+  programName: { fontFamily: fonts.bold, fontSize: 25, letterSpacing: -0.6, color: colors.text },
+  programMeta: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted, marginTop: 3 },
+  changeBtn: { height: 36, paddingHorizontal: 16, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
   changeText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
   todayCard: { backgroundColor: colors.todayCard, borderRadius: 26, padding: 18, gap: 4 },
   todayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -220,17 +270,25 @@ const styles = StyleSheet.create({
   todaySets: { fontFamily: fonts.medium, fontSize: 14, color: colors.subtle },
   todayBtn: { marginTop: 10, height: 52, borderRadius: 26, backgroundColor: colors.onLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   todayBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  rest: { padding: 18, gap: 6, borderRadius: 26 },
-  restTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.text },
-  restSub: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, color: colors.subtle },
-  restSwap: { alignSelf: 'flex-start', marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
-  restSwapText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  rest: { backgroundColor: colors.todayCard, padding: 20, gap: 6, borderRadius: 26 },
+  restTitle: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.8, color: colors.onLight },
+  restSub: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.subtle },
+  restSub2: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.subtle },
+  restSwap: { alignSelf: 'flex-start', marginTop: 8, height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: colors.onLight, justifyContent: 'center' },
+  restSwapText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
   quickRow: { flexDirection: 'row', gap: 10 },
   quick: { flex: 1, padding: 14, gap: 4 },
   quickIco: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   quickTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   quickSub: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.subtle },
-  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 18 },
+  progressCard: { padding: 16, gap: 10, borderRadius: 20 },
+  progressHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  progressSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginBottom: 4 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  progressDivider: { borderTopWidth: 1, borderTopColor: colors.line },
+  progressRank: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.raised, textAlign: 'center', lineHeight: 22, fontFamily: fonts.semiBold, fontSize: 11.5, color: colors.muted, overflow: 'hidden' },
+  progressName: { flex: 1, fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  progressPct: { fontFamily: fonts.bold, fontSize: 15, color: colors.strength },
   linkText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   sheetLead: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: -8 },
   swapRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18 },

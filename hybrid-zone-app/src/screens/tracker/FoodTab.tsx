@@ -4,9 +4,11 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
+import Svg, { Path } from 'react-native-svg';
+import { MacroChip, MacroIcon, type MacroKind } from '@/components/tracker/MacroBits';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { Bar, Overline, PageTitle, Ring, RoundButton, SecondaryButton, card } from '@/components/tracker/v2';
-import { TrChevLeftIcon, TrChevRightIcon, TrMonthIcon, TrPlusIcon, TrTrashIcon, TargetIcon } from '@/icons';
+import { TrChevLeftIcon, TrChevRightIcon, TrFlameIcon, TrMonthIcon, TrPlusIcon, TrTrashIcon, TargetIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { useFoodStore } from '@/store/foodStore';
 import { useHealthStore } from '@/store/healthStore';
@@ -45,6 +47,7 @@ export function FoodTab() {
   const waterGoal = target?.waterMl ?? DEFAULT_WATER_ML;
   const title = dayTitle(day);
   const pageW = width - 32;
+  const glasses = Math.max(1, Math.round(waterGoal / GLASS_ML));
 
   const confirmDelete = (id: string, name: string) =>
     Alert.alert(`Remove ${name}?`, undefined, [
@@ -80,7 +83,22 @@ export function FoodTab() {
           </Pressable>
         </View>
 
-        {/* Calories (swipe for water) */}
+        {/* Calories stay put; the area under them swipes between macros and water */}
+        <View style={[card, styles.bigCard]}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.bigNum}>{goal ? fmt(Math.abs(left)) : fmt(t.kcal)}</Text>
+            <Text style={styles.bigLbl}>{goal ? (left >= 0 ? 'Calories left' : 'Calories over') : 'Calories eaten'}</Text>
+            <Text style={styles.bigSub}>
+              {fmt(t.kcal)} eaten{isToday && burned != null ? ` · ${fmt(burned)} burned` : ''}
+            </Text>
+          </View>
+          <Ring size={118} stroke={10} progress={goal ? t.kcal / goal : 0}>
+            <View style={styles.flameCircle}>
+              <TrFlameIcon size={23} color={colors.text} />
+            </View>
+          </Ring>
+        </View>
+
         <View>
           <ScrollView
             horizontal
@@ -89,35 +107,36 @@ export function FoodTab() {
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pageW))}
             style={{ width: pageW }}
           >
-            <View style={[card, styles.bigCard, { width: pageW, borderRadius: 24 }]}>
-              <View style={styles.ringRow}>
-                <Ring size={128} stroke={10} progress={goal ? t.kcal / goal : 0}>
-                  <Text style={styles.ringNum}>{goal ? fmt(Math.abs(left)) : fmt(t.kcal)}</Text>
-                  <Text style={styles.ringLbl}>{goal ? (left >= 0 ? 'Calories left' : 'Calories over') : 'Calories eaten'}</Text>
-                </Ring>
-                <View style={{ flex: 1, gap: 12 }}>
-                  <MacroLine label="Protein" eaten={t.protein} target={target?.protein} color={colors.protein} />
-                  <MacroLine label="Carbs" eaten={t.carbs} target={target?.carbs} color={colors.carbs} />
-                  <MacroLine label="Fat" eaten={t.fat} target={target?.fat} color={colors.fat} />
-                </View>
-              </View>
-              <View style={styles.pill}>
-                <Text style={styles.pillText}>
-                  {fmt(t.kcal)} eaten{isToday && burned != null ? ` · ${fmt(burned)} burned` : ''}
-                </Text>
-              </View>
+            <View style={[styles.macroCards, { width: pageW }]}>
+              <MacroCard label="Protein" eaten={t.protein} target={target?.protein} color={colors.protein} icon="protein" />
+              <MacroCard label="Carbs" eaten={t.carbs} target={target?.carbs} color={colors.carbs} icon="carbs" />
+              <MacroCard label="Fat" eaten={t.fat} target={target?.fat} color={colors.fat} icon="fat" />
             </View>
 
-            <View style={[card, styles.bigCard, { width: pageW, borderRadius: 24 }]}>
-              <Overline>Water</Overline>
-              <Text style={styles.waterNum}>
-                {(t.waterMl / 1000).toFixed(1)} L<Text style={styles.waterOf}> / {(waterGoal / 1000).toFixed(1)} L</Text>
-              </Text>
-              <Text style={styles.waterSub}>
-                {Math.floor(t.waterMl / GLASS_ML)} of {Math.round(waterGoal / GLASS_ML)} glasses
-              </Text>
+            <View style={[card, styles.waterCard, { width: pageW }]}>
+              <View style={styles.waterTop}>
+                <View style={styles.waterLeft}>
+                  <View style={styles.waterIco}>
+                    <Svg width={16} height={16} viewBox="0 0 24 24" fill={colors.water}>
+                      <Path d="M12 3.5c3 3.8 6 7 6 10.5a6 6 0 01-12 0c0-3.5 3-6.7 6-10.5z" />
+                    </Svg>
+                  </View>
+                  <View>
+                    <Text style={styles.waterNum}>
+                      {(t.waterMl / 1000).toFixed(1)} L<Text style={styles.waterOf}> / {(waterGoal / 1000).toFixed(1)} L</Text>
+                    </Text>
+                    <Text style={styles.waterSub}>
+                      Water · {Math.floor(t.waterMl / GLASS_ML)} of {glasses} glasses
+                    </Text>
+                  </View>
+                </View>
+                <Pressable style={styles.waterAdd} onPress={() => setWater(t.waterMl + GLASS_ML)} accessibilityRole="button" accessibilityLabel={`Add ${GLASS_ML} ml`}>
+                  <TrPlusIcon size={12} color={colors.text} />
+                  <Text style={styles.waterAddText}>{GLASS_ML} ml</Text>
+                </Pressable>
+              </View>
               <View style={styles.glasses}>
-                {Array.from({ length: Math.round(waterGoal / GLASS_ML) }, (_, i) => (
+                {Array.from({ length: glasses }, (_, i) => (
                   <Pressable
                     key={i}
                     onPress={() => setWater((i + 1) * GLASS_ML === t.waterMl ? i * GLASS_ML : (i + 1) * GLASS_ML)}
@@ -125,10 +144,6 @@ export function FoodTab() {
                     accessibilityLabel={`${i + 1} glasses`}
                   />
                 ))}
-              </View>
-              <View style={styles.waterBtns}>
-                <SecondaryButton label="Remove glass" onPress={() => setWater(t.waterMl - GLASS_ML)} />
-                <SecondaryButton label={`Add ${GLASS_ML} ml`} icon={<TrPlusIcon size={13} color={colors.text} />} onPress={() => setWater(t.waterMl + GLASS_ML)} />
               </View>
             </View>
           </ScrollView>
@@ -185,21 +200,31 @@ export function FoodTab() {
                   )}
                   overshootRight={false}
                 >
-                  <Pressable style={[card, styles.foodRow, { borderRadius: 18 }]} onLongPress={() => confirmDelete(e.id, e.name)}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
-                        {e.name}
-                      </Text>
-                      <Text style={styles.rowSub}>
-                        {MEAL_LABEL[e.meal]} · {new Date(e.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {e.amount}
-                      </Text>
+                  <Pressable style={[card, styles.foodRow]} onLongPress={() => confirmDelete(e.id, e.name)}>
+                    <View style={styles.thumb}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                        <Path d="M3 11h18a9 9 0 01-18 0zM8 8c0-2 1-3 2-3M12 8c0-2.5 1-4 2.5-4" />
+                      </Svg>
                     </View>
-                    <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                      <Text style={styles.kcal}>{fmt(e.kcal)} kcal</Text>
-                      <Text style={styles.macros}>
-                        <Text style={{ color: colors.protein }}>{Math.round(e.protein)}g</Text> <Text style={{ color: colors.carbs }}>{Math.round(e.carbs)}g</Text>{' '}
-                        <Text style={{ color: colors.fat }}>{Math.round(e.fat)}g</Text>
-                      </Text>
+                    <View style={{ flex: 1, gap: 5 }}>
+                      <View style={styles.foodTop}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>
+                          {e.name}
+                        </Text>
+                        <Text style={styles.foodTime}>{new Date(e.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
+                      </View>
+                      <View style={styles.kcalLine}>
+                        <TrFlameIcon size={13} color={colors.text} />
+                        <Text style={styles.kcal}>{fmt(e.kcal)} kcal</Text>
+                        <Text style={styles.foodMeta} numberOfLines={1}>
+                          · {MEAL_LABEL[e.meal]} · {e.amount}
+                        </Text>
+                      </View>
+                      <View style={styles.macroLine}>
+                        <MacroChip kind="protein" g={e.protein} />
+                        <MacroChip kind="carbs" g={e.carbs} />
+                        <MacroChip kind="fat" g={e.fat} />
+                      </View>
                     </View>
                   </Pressable>
                 </Swipeable>
@@ -212,15 +237,18 @@ export function FoodTab() {
   );
 }
 
-function MacroLine({ label, eaten, target, color }: { label: string; eaten: number; target?: number; color: string }) {
+function MacroCard({ label, eaten, target, color, icon }: { label: string; eaten: number; target?: number; color: string; icon: MacroKind }) {
   const left = target != null ? Math.round(target - eaten) : null;
   return (
-    <View style={{ gap: 5 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={styles.macroLabel}>{label}</Text>
-        <Text style={styles.macroVal}>{left != null ? (left >= 0 ? `${left}g left` : `${-left}g over`) : `${Math.round(eaten)}g`}</Text>
+    <View style={[card, styles.macroCard]}>
+      <View style={styles.macroTop}>
+        <View style={{ gap: 2 }}>
+          <Text style={styles.macroNum}>{left != null ? `${Math.abs(left)}g` : `${Math.round(eaten)}g`}</Text>
+          <Text style={styles.macroLabel}>{left != null ? `${label} ${left >= 0 ? 'left' : 'over'}` : label}</Text>
+        </View>
+        <MacroIcon kind={icon} size={15} />
       </View>
-      <Bar progress={target ? eaten / target : 0} color={color} />
+      <Bar progress={target ? eaten / target : 0} color={color} height={6} track={colors.line} />
     </View>
   );
 }
@@ -232,34 +260,46 @@ const styles = StyleSheet.create({
   dayArrow: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   dayTop: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   daySub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 1 },
-  bigCard: { padding: 16, gap: 14 },
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  ringNum: { fontFamily: fonts.bold, fontSize: 28, letterSpacing: -0.8, color: colors.text },
-  ringLbl: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted, marginTop: 1 },
-  pill: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
-  pillText: { fontFamily: fonts.medium, fontSize: 12, color: colors.text2 },
-  macroLabel: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.text2 },
-  macroVal: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.text },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.ghost },
-  dotOn: { backgroundColor: colors.text },
-  waterNum: { fontFamily: fonts.bold, fontSize: 34, letterSpacing: -1, color: colors.text },
-  waterOf: { fontFamily: fonts.medium, fontSize: 16, color: colors.muted },
-  waterSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, marginTop: -8 },
-  glasses: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  glass: { width: 22, height: 30, borderRadius: 6, borderWidth: 1.5, borderColor: colors.line },
-  glassOn: { backgroundColor: colors.water, borderColor: colors.water },
-  waterBtns: { flexDirection: 'row', gap: 8 },
-  targetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  targetIco: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  bigCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 26, paddingVertical: 22, paddingHorizontal: 20 },
+  waterCard: { padding: 14, gap: 12, borderRadius: 20 },
+  waterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  waterLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  waterIco: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  waterAdd: { height: 34, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.raised, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  waterAddText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  bigNum: { fontFamily: fonts.bold, fontSize: 52, lineHeight: 54, letterSpacing: -2, color: colors.text },
+  bigLbl: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted },
+  bigSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 6 },
+  flameCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  macroCards: { flexDirection: 'row', gap: 8 },
+  macroCard: { flex: 1, borderRadius: 20, paddingTop: 12, paddingHorizontal: 12, paddingBottom: 14, gap: 10 },
+  macroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  macroNum: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
+  macroLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 8 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.faint },
+  dotOn: { width: 18, backgroundColor: colors.text },
+  waterNum: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
+  waterOf: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  waterSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  glasses: { flexDirection: 'row', gap: 4 },
+  glass: { flex: 1, height: 22, borderTopLeftRadius: 5, borderTopRightRadius: 5, borderBottomLeftRadius: 7, borderBottomRightRadius: 7, backgroundColor: colors.line },
+  glassOn: { backgroundColor: colors.water },
+  targetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  targetIco: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   rowSub: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.subtle, marginTop: 2 },
   editBtn: { height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   editText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.onLight },
   trackedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingHorizontal: 4 },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, paddingHorizontal: 4 },
-  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
+  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 22 },
+  thumb: { width: 64, height: 64, borderRadius: 16, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  foodTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  foodTime: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  kcalLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   kcal: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
-  macros: { fontFamily: fonts.medium, fontSize: 11.5 },
-  swipeDel: { width: 64, marginLeft: 8, borderRadius: 18, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  foodMeta: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
+  macroLine: { flexDirection: 'row', gap: 12 },
+  swipeDel: { width: 64, marginLeft: 8, borderRadius: 22, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
 });

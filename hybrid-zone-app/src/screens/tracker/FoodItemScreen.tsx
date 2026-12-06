@@ -3,14 +3,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PrimaryButton, card } from '@/components/tracker/v2';
-import { StarIcon, TrChevLeftIcon } from '@/icons';
+import { PrimaryButton, Ring, card } from '@/components/tracker/v2';
+import { StarIcon, TrFlameIcon, TrCheckIcon, XIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { useFoodStore } from '@/store/foodStore';
 import { MEAL_LABEL, defaultPortion, portionMacros, stepFor, unitsFor, type PortionUnit } from '@/engine/nutrition';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
-const SOURCE_LABEL: Record<string, string> = { off: 'Open Food Facts', usda: 'USDA', fatsecret: 'FatSecret', nutritionix: 'Nutritionix', custom: 'My food', quick: 'Quick add', log: 'Recent' };
+const SOURCE_LABEL: Record<string, string> = { off: 'Open Food Facts', usda: 'USDA', fatsecret: 'FatSecret', nutritionix: 'Nutritionix', custom: 'My food', quick: 'Quick add', log: 'Recent', meal: 'My meal', recipe: 'Recipe' };
 const UNIT_LABEL: Record<PortionUnit, string> = { g: 'g', serving: 'serving', oz: 'oz' };
 
 // One food: pick the portion, see the macros, add it to the meal.
@@ -56,8 +56,8 @@ export function FoodItemScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.top}>
-        <Pressable style={styles.round} onPress={() => navigation.goBack()} accessibilityLabel="Back">
-          <TrChevLeftIcon size={16} color={colors.text} />
+        <Pressable style={styles.round} onPress={() => navigation.goBack()} accessibilityLabel="Close">
+          <XIcon size={14} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Food details</Text>
         <Pressable style={styles.round} onPress={() => toggleFavourite(item)} accessibilityLabel={fav ? 'Remove from favourites' : 'Add to favourites'}>
@@ -66,55 +66,75 @@ export function FoodItemScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View>
+        <View style={{ paddingHorizontal: 4 }}>
           <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.sub}>{[item.brand, SOURCE_LABEL[item.source] ?? item.source].filter(Boolean).join(' · ')}</Text>
-        </View>
-
-        <View style={[card, styles.hero]}>
-          <Text style={styles.kcal}>
-            {p.macros.kcal} <Text style={styles.kcalUnit}>kcal · {p.amount}</Text>
-          </Text>
-          {leftAfter !== null && <Text style={styles.after}>After this: {leftAfter >= 0 ? `${Math.round(leftAfter).toLocaleString('en-GB')} kcal left` : `${Math.round(-leftAfter).toLocaleString('en-GB')} kcal over`}</Text>}
-          <View style={styles.macroRow}>
-            <Macro v={p.macros.protein} l="Protein" c={colors.protein} />
-            <Macro v={p.macros.carbs} l="Carbs" c={colors.carbs} />
-            <Macro v={p.macros.fat} l="Fat" c={colors.fat} />
+          <View style={styles.subRow}>
+            {(item.source === 'usda' || item.source === 'nutritionix' || item.source === 'fatsecret') && (
+              <View style={styles.verified}>
+                <TrCheckIcon size={9} color={colors.text} />
+              </View>
+            )}
+            <Text style={styles.sub}>
+              {[(item.source === 'usda' || item.source === 'nutritionix' || item.source === 'fatsecret') && 'Verified', item.brand, item.kind === 'generic' ? 'Generic' : SOURCE_LABEL[item.source] ?? item.source].filter(Boolean).join(' · ')}
+            </Text>
           </View>
         </View>
 
-        <Text style={styles.overline}>Portion</Text>
-        <View style={[card, styles.portion]}>
-          <Pressable style={styles.stepBtn} onPress={() => setQty((v) => Math.max(step, Math.round((v - step) * 10) / 10))} accessibilityLabel="Less">
-            <Text style={styles.stepText}>−</Text>
-          </Pressable>
-          <Text style={styles.qty}>
-            {qty} {UNIT_LABEL[unit]}
-          </Text>
-          <Pressable style={styles.stepBtn} onPress={() => setQty((v) => Math.round((v + step) * 10) / 10)} accessibilityLabel="More">
-            <Text style={styles.stepText}>+</Text>
-          </Pressable>
+        <View style={[card, styles.hero]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.kcal}>{p.macros.kcal}</Text>
+            <Text style={styles.kcalUnit}>kcal · {p.amount}</Text>
+            {leftAfter !== null && <Text style={styles.after}>After this: {leftAfter >= 0 ? `${Math.round(leftAfter).toLocaleString('en-GB')} kcal left` : `${Math.round(-leftAfter).toLocaleString('en-GB')} kcal over`}</Text>}
+          </View>
+          <Ring size={96} stroke={9} progress={target ? p.macros.kcal / Math.max(1, target.kcal - eaten) : 0}>
+            <View style={styles.flame}>
+              <TrFlameIcon size={19} color={colors.text} />
+            </View>
+          </Ring>
         </View>
-        <View style={styles.units}>
-          {unitsFor(item).map((u) => (
-            <Pressable key={u} onPress={() => changeUnit(u)} style={[styles.unit, unit === u && styles.unitOn]}>
-              <Text style={[styles.unitText, unit === u && styles.unitTextOn]}>{u === 'serving' && item.serving ? item.serving.label : UNIT_LABEL[u]}</Text>
+        <View style={styles.macroRow}>
+          <Macro v={p.macros.protein} of={target?.protein} l="Protein" c={colors.protein} />
+          <Macro v={p.macros.carbs} of={target?.carbs} l="Carbs" c={colors.carbs} />
+          <Macro v={p.macros.fat} of={target?.fat} l="Fat" c={colors.fat} />
+        </View>
+
+        <View style={[card, styles.portionCard]}>
+          <Text style={styles.portionTitle}>Portion</Text>
+          <View style={styles.portion}>
+            <Pressable style={styles.stepBtn} onPress={() => setQty((v) => Math.max(step, Math.round((v - step) * 10) / 10))} accessibilityLabel="Less">
+              <Text style={styles.stepText}>−</Text>
             </Pressable>
-          ))}
+            <View style={styles.qtyRow}>
+              <Text style={styles.qty}>{qty}</Text>
+              <Text style={styles.qtyUnit}>{UNIT_LABEL[unit]}</Text>
+            </View>
+            <Pressable style={styles.stepBtn} onPress={() => setQty((v) => Math.round((v + step) * 10) / 10)} accessibilityLabel="More">
+              <Text style={styles.stepText}>+</Text>
+            </Pressable>
+          </View>
+          <View style={styles.units}>
+            {unitsFor(item).map((u) => (
+              <Pressable key={u} onPress={() => changeUnit(u)} style={[styles.unit, unit === u && styles.unitOn]}>
+                <Text style={[styles.unitText, unit === u && styles.unitTextOn]}>{u === 'serving' && item.serving ? item.serving.label : UNIT_LABEL[u]}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
-        <PrimaryButton label={`Add to ${MEAL_LABEL[meal].toLowerCase()}`} onPress={add} />
+        <PrimaryButton height={56} label={`Add to ${MEAL_LABEL[meal].toLowerCase()}`} onPress={add} />
       </View>
     </SafeAreaView>
   );
 }
 
-function Macro({ v, l, c }: { v: number; l: string; c: string }) {
+function Macro({ v, of, l, c }: { v: number; of?: number; l: string; c: string }) {
   return (
     <View style={styles.macro}>
-      <Text style={[styles.macroV, { color: c }]}>{Math.round(v)}g</Text>
+      <Ring size={64} stroke={6} progress={of ? v / of : 0} color={c}>
+        <Text style={styles.macroV}>{Math.round(v)}g</Text>
+      </Ring>
       <Text style={styles.macroL}>{l}</Text>
     </View>
   );
@@ -124,27 +144,33 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   scroll: { padding: 16, gap: 12 },
-  name: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.8, color: colors.text },
-  sub: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, marginTop: 4 },
-  hero: { padding: 18, gap: 8, borderRadius: 24 },
-  kcal: { fontFamily: fonts.bold, fontSize: 40, letterSpacing: -1.2, color: colors.text },
-  kcalUnit: { fontFamily: fonts.medium, fontSize: 15, color: colors.muted },
-  after: { fontFamily: fonts.medium, fontSize: 13, color: colors.text2 },
-  macroRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  macro: { flex: 1, backgroundColor: colors.raised, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  macroV: { fontFamily: fonts.bold, fontSize: 20 },
-  macroL: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.muted, marginTop: 2 },
-  overline: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted, marginTop: 6, paddingHorizontal: 4 },
-  portion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10 },
-  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontFamily: fonts.semiBold, fontSize: 24, color: colors.text, marginTop: -2 },
-  qty: { fontFamily: fonts.bold, fontSize: 22, color: colors.text },
-  units: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  unit: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
+  name: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.5, color: colors.text },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  verified: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.running, alignItems: 'center', justifyContent: 'center' },
+  sub: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderRadius: 24 },
+  kcal: { fontFamily: fonts.bold, fontSize: 44, lineHeight: 46, letterSpacing: -1.8, color: colors.text },
+  kcalUnit: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  after: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 6 },
+  flame: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  macroRow: { flexDirection: 'row', gap: 6 },
+  macro: { flex: 1, alignItems: 'center', gap: 6 },
+  macroV: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
+  macroL: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  portionCard: { padding: 16, gap: 12, borderRadius: 24 },
+  portionTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  portion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontFamily: fonts.regular, fontSize: 22, color: colors.text, marginTop: -2 },
+  qtyRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  qty: { fontFamily: fonts.bold, fontSize: 34, color: colors.text },
+  qtyUnit: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted },
+  units: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: colors.bg, borderRadius: 18, padding: 3, alignSelf: 'center' },
+  unit: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 15 },
   unitOn: { backgroundColor: colors.text },
-  unitText: { fontFamily: fonts.medium, fontSize: 13, color: colors.text },
-  unitTextOn: { color: colors.onLight, fontFamily: fonts.semiBold },
+  unitText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.muted },
+  unitTextOn: { color: colors.onLight },
   footer: { paddingHorizontal: 16, paddingBottom: 8, paddingTop: 8 },
 });

@@ -66,6 +66,7 @@ interface FoodStore {
   toggleFavourite: (item: FoodItem) => void;
   isFavourite: (item: FoodItem) => boolean;
   addCustomFood: (item: FoodItem) => void;
+  saveComposite: (kind: 'meal' | 'recipe', item: FoodItem) => void;
   removeSaved: (id: string) => void;
   logWeight: (kg: number) => void;
   loadWeights: (from: string, to: string) => Promise<void>;
@@ -261,6 +262,14 @@ export const useFoodStore = create<FoodStore>((set, get) => ({
     const row: SavedFoodRow = { id: `local-${Date.now()}`, kind: 'custom', key: item.name.toLowerCase(), food: item };
     set((s) => ({ saved: [row, ...s.saved.filter((r) => !(r.kind === 'custom' && r.key === row.key))] }));
     putSavedFood('custom', row.key, item)
+      .then((savedRow) => set((s) => ({ saved: s.saved.map((r) => (r === row ? savedRow : r)) })))
+      .catch(() => {});
+  },
+  saveComposite: (kind, item) => {
+    const key = item.name.toLowerCase();
+    const row: SavedFoodRow = { id: `local-${Date.now()}`, kind, key, food: item };
+    set((s) => ({ saved: [row, ...s.saved.filter((r) => !(r.kind === kind && r.key === key))] }));
+    putSavedFood(kind, key, item)
       .then((savedRow) => set((s) => ({ saved: s.saved.map((r) => (r === row ? savedRow : r)) })))
       .catch(() => {});
   },

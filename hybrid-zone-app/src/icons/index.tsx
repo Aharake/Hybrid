@@ -618,3 +618,20 @@ export function HeartIcon({ size = 20, color = '#ededef' }: IconProps) {
     </Svg>
   );
 }
+
+export function SearchGlassIcon({ size = 18, color = '#8e8e93' }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="M20 20l-4-4" />
+    </Svg>
+  );
+}
+
+export function TrBarcodeIcon({ size = 18, color = '#ededef' }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12" />
+    </Svg>
+  );
+}

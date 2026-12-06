@@ -5,8 +5,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { DayCell } from '@/components/tracker/DayCell';
-import { StreakCards } from '@/components/tracker/StreakCards';
-import { dayStreaks } from '@/engine/streak';
 import { YearCalendar } from '@/components/tracker/YearCalendar';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
@@ -90,14 +88,6 @@ export function CalendarPanel({ embedded }: { embedded?: boolean }) {
     [byDay]
   );
 
-  const streaks = useMemo(() => {
-    const keys = new Set<string>();
-    byDay.forEach((info, k) => {
-      if (info.workouts.length || info.runs.length) keys.add(k);
-    });
-    return dayStreaks(keys);
-  }, [byDay]);
-
   const base = new Date();
   base.setDate(1);
   base.setMonth(base.getMonth() + monthOffset);
@@ -168,7 +158,6 @@ export function CalendarPanel({ embedded }: { embedded?: boolean }) {
   );
   const content = (
     <>
-        <StreakCards current={streaks.current} best={streaks.best} />
         {view === 'year' ? (
           <>
             <View style={styles.monthRow}>

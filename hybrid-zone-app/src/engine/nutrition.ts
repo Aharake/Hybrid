@@ -61,10 +61,16 @@ export function macroSplit(kcal: number, weightKg: number): { protein: number; c
   return { protein, carbs, fat };
 }
 
-export function buildTarget(b: BodyDetails, activity: number, goal: NutritionGoal, kcalOverride?: number): NutritionTarget {
+// Protein and fat set by hand; carbs take whatever calories are left.
+export function splitWith(kcal: number, protein: number, fat: number): { protein: number; carbs: number; fat: number } {
+  return { protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) };
+}
+
+export function buildTarget(b: BodyDetails, activity: number, goal: NutritionGoal, kcalOverride?: number, macros?: { protein: number; fat: number }): NutritionTarget {
   const est = estimateTarget(b, activity, goal);
   const kcal = kcalOverride ?? est.kcal;
-  return { kcal, ...macroSplit(kcal, b.weightKg), goal, activity, custom: kcalOverride !== undefined && kcalOverride !== est.kcal };
+  const split = macros ? splitWith(kcal, macros.protein, macros.fat) : macroSplit(kcal, b.weightKg);
+  return { kcal, ...split, goal, activity, custom: kcalOverride !== undefined && kcalOverride !== est.kcal };
 }
 
 /* ------------------------------------------------------------------ portions */

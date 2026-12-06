@@ -67,13 +67,6 @@ export function YearCalendar({
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={styles.statsRow}>
-        <Stat value={activeDays} label="active days" />
-        <Stat value={workoutDays} label="workout days" color={WORKOUT_COLOR} />
-        <Stat value={runDays} label="run days" color={RUN_COLOR} />
-        <Stat value={bestStreak} label="best streak" />
-      </View>
-
       <View style={styles.card}>
         <View style={styles.grid}>
           {months.map(({ m, leading, days, active }) => (

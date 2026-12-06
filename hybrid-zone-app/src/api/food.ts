@@ -20,6 +20,8 @@ export interface FoodItem {
   per100g: Macros | null;
   serving: { label: string; grams: number | null; macros: Macros } | null;
   barcode?: string | null;
+  // For a saved meal or recipe: what it is made of.
+  parts?: { name: string; amount: string; kcal: number }[];
 }
 
 export interface FoodLogEntry extends Macros {
@@ -40,9 +42,11 @@ export interface DayTotals extends Macros {
   waterMl: number;
 }
 
+export type SavedKind = 'favourite' | 'custom' | 'meal' | 'recipe';
+
 export interface SavedFoodRow {
   id: string;
-  kind: 'favourite' | 'custom';
+  kind: SavedKind;
   key: string;
   food: FoodItem;
 }
@@ -68,7 +72,7 @@ export const putBodyWeight = (day: string, kg: number) => apiFetchJson('/api/bod
 
 export const getSavedFoods = () => apiFetchJson<SavedFoodRow[]>('/api/saved-foods', { method: 'GET' });
 
-export const putSavedFood = (kind: 'favourite' | 'custom', key: string, food: FoodItem) =>
+export const putSavedFood = (kind: SavedKind, key: string, food: FoodItem) =>
   apiFetchJson<SavedFoodRow>('/api/saved-foods', { method: 'PUT', body: JSON.stringify({ kind, key, food }) });
 
 export const deleteSavedFood = (id: string) => apiFetchJson<{ ok: true }>(`/api/saved-foods/${id}`, { method: 'DELETE' });

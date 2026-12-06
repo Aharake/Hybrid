@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ring, card } from '@/components/tracker/v2';
-import { TrChevLeftIcon } from '@/icons';
+import { XIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { useFoodStore } from '@/store/foodStore';
 import { dayKey } from '@/engine/dates';
@@ -45,11 +45,11 @@ export function FoodCalendarScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.top}>
-        <Pressable style={styles.round} onPress={() => navigation.goBack()} accessibilityLabel="Back">
-          <TrChevLeftIcon size={16} color={colors.text} />
+        <Pressable style={styles.round} onPress={() => navigation.goBack()} accessibilityLabel="Close calendar">
+          <XIcon size={14} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Food calendar</Text>
-        <Pressable onPress={() => open(dayKey(Date.now()))} hitSlop={8}>
+        <Pressable style={styles.todayBtn} onPress={() => open(dayKey(Date.now()))} accessibilityRole="button" accessibilityLabel="Jump to today">
           <Text style={styles.today}>Today</Text>
         </Pressable>
       </View>
@@ -109,7 +109,7 @@ function Month({ first, goal, summary, onOpen }: { first: Date; goal: number; su
             const future = k > today;
             return (
               <Pressable key={i} style={styles.cell} onPress={() => !future && onOpen(k)} disabled={future}>
-                <Ring size={36} stroke={3.5} progress={goal ? kcal / goal : kcal > 0 ? 1 : 0} color={onTarget(kcal, goal) ? colors.strength : colors.text} track={future ? 'transparent' : colors.line}>
+                <Ring size={42} stroke={3.5} progress={goal ? kcal / goal : kcal > 0 ? 1 : 0} color={onTarget(kcal, goal) ? colors.strength : colors.text} track={future ? 'transparent' : colors.line}>
                   <Text style={[styles.num, future && { color: colors.faint }, k === today && { fontFamily: fonts.bold }]}>{d}</Text>
                 </Ring>
               </Pressable>
@@ -124,22 +124,23 @@ function Month({ first, goal, summary, onOpen }: { first: Date; goal: number; su
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
-  today: { fontFamily: fonts.medium, fontSize: 14, color: colors.text2 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
+  todayBtn: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  today: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
   scroll: { padding: 16, gap: 12, paddingBottom: 40 },
   statRow: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, padding: 14 },
-  statNum: { fontFamily: fonts.bold, fontSize: 24, color: colors.text },
+  stat: { flex: 1, paddingVertical: 12, paddingHorizontal: 14, gap: 2 },
+  statNum: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
   statOf: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted },
-  statLbl: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 2 },
-  hint: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, paddingHorizontal: 4 },
-  month: { padding: 12, borderRadius: 22 },
+  statLbl: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  hint: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, textAlign: 'center' },
+  month: { paddingVertical: 16, paddingHorizontal: 14, borderRadius: 26, gap: 4 },
   monthHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, paddingHorizontal: 4 },
-  monthName: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  monthSub: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
+  monthName: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
+  monthSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
   week: { flexDirection: 'row' },
-  wd: { width: `${100 / 7}%`, textAlign: 'center', fontFamily: fonts.semiBold, fontSize: 11, color: colors.subtle, marginBottom: 4 },
+  wd: { width: `${100 / 7}%`, textAlign: 'center', fontFamily: fonts.semiBold, fontSize: 12, color: colors.subtle, marginBottom: 4 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 },
-  num: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.text2 },
+  num: { fontFamily: fonts.medium, fontSize: 14, color: colors.text2 },
 });
