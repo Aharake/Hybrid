@@ -95,7 +95,7 @@ export function MiniActivityCalendar({ onOpen }: { onOpen: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 10 },
   month: { textAlign: 'center', fontFamily: fonts.semiBold, fontSize: 14, color: colors.text, marginBottom: 10 },
   weekRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 10.5, fontFamily: fonts.semiBold, color: colors.neutral500, marginBottom: 2 },
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   square: { position: 'absolute', width: SQUARE, height: SQUARE },
   todayRing: { position: 'absolute', width: CELL - 2, height: CELL - 2, borderRadius: 11, borderWidth: 1.5, borderColor: colors.text },
   num: { fontFamily: fonts.semiBold, fontSize: 12.5, color: colors.neutral600 },
-  numOn: { color: '#fff' },
+  numOn: { color: '#ededef' },
   footer: { alignItems: 'center', marginTop: 8 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },

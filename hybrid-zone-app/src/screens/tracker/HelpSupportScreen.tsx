@@ -67,13 +67,13 @@ export function HelpSupportScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 30, gap: 22 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 16 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 16 },
   q: { fontSize: 13.5, fontFamily: fonts.semiBold, color: colors.text },
   a: { fontSize: 12.5, color: colors.neutral500, marginTop: 6, lineHeight: 18, fontFamily: fonts.regular },
-  settingsList: { backgroundColor: colors.surface, borderRadius: radius.md, overflow: 'hidden' },
+  settingsList: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, overflow: 'hidden' },
   settingsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13 },
   settingsLabel: { flex: 1, fontSize: 13.5, color: colors.text, fontFamily: fonts.regular },
 });

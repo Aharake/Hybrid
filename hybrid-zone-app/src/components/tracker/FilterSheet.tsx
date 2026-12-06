@@ -51,7 +51,7 @@ export function FilterSheet() {
 
 const styles = StyleSheet.create({
   list: { gap: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   optionSelected: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.divider },
   lbl: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
 });

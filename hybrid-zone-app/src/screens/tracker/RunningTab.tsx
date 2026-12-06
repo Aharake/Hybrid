@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CalendarWeekWidget } from '@/components/tracker/CalendarWeekWidget';
 import { MetricTile } from '@/components/tracker/MetricTile';
@@ -17,7 +16,7 @@ import { activityWhen } from '@/engine/records';
 import { useMetrics } from '@/hooks/useStats';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
-const RUN_LIGHT = '#4da3ff';
+const RUN_LIGHT = colors.running;
 const WEEKS_SHOWN = 6;
 const SNAP_BAR_H = 84;
 
@@ -57,18 +56,13 @@ export function RunningTab() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <Text style={styles.pageTitle}>
+          Go the{'\n'}
+          <Text style={{ color: colors.running }}>distance</Text>
+        </Text>
         <CalendarWeekWidget />
 
         <View style={styles.heroCard}>
-          <Svg style={StyleSheet.absoluteFillObject} width="100%" height="100%" preserveAspectRatio="none">
-            <Defs>
-              <LinearGradient id="runHeroBg" x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor="#0d4f9e" />
-                <Stop offset="1" stopColor="#06264d" />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#runHeroBg)" />
-          </Svg>
           <View style={styles.heroBody}>
             <View style={styles.heroPill}>
               <View style={styles.heroPillDot} />
@@ -93,11 +87,11 @@ export function RunningTab() {
             {today && (
               <View style={styles.heroActions}>
                 <Pressable style={styles.heroBtn} onPress={openRunTracker}>
-                  <TrPlayIcon size={15} color="#06264d" />
+                  <TrPlayIcon size={15} color={colors.onLight} />
                   <Text style={styles.heroBtnText}>Start Run</Text>
                 </Pressable>
                 <Pressable style={styles.settingsBtn} onPress={openRunSetup}>
-                  <TrSlidersIcon size={18} color="#fff" />
+                  <TrSlidersIcon size={18} color="#ededef" />
                 </Pressable>
               </View>
             )}
@@ -252,7 +246,7 @@ function WeeklySnapshot({ weeks, metric, onMetric, unitSystem }: { weeks: Week[]
                     styles.snapBar,
                     {
                       height: v > 0 ? Math.max(8, (v / max) * SNAP_BAR_H) : 4,
-                      backgroundColor: isSelected ? RUN_LIGHT : v > 0 ? 'rgba(77,163,255,0.4)' : colors.neutral300,
+                      backgroundColor: isSelected ? RUN_LIGHT : v > 0 ? colors.runDim : colors.neutral300,
                     },
                   ]}
                 />
@@ -279,23 +273,24 @@ function HeroStat({ val, lbl }: { val: string; lbl: string }) {
 }
 
 const styles = StyleSheet.create({
+  pageTitle: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 37, letterSpacing: -1, color: colors.text, paddingHorizontal: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
-  heroCard: { borderRadius: 28, overflow: 'hidden', backgroundColor: '#0a3a75' },
-  heroBody: { padding: 20 },
-  heroPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
-  heroPillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#5dd67d' },
-  heroPillText: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 0.4, color: '#fff' },
-  heroTitle: { fontFamily: fonts.semiBold, fontSize: 26, lineHeight: 31, color: '#fff', marginTop: 14, marginBottom: 18, maxWidth: '80%' },
+  heroCard: { borderRadius: 26, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  heroBody: { padding: 16 },
+  heroPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.runTint, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  heroPillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.running },
+  heroPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.running },
+  heroTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: colors.text, marginTop: 14, marginBottom: 18, maxWidth: '80%' },
   statsRow: { flexDirection: 'row', marginBottom: 20, gap: 8 },
-  heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingVertical: 11, paddingHorizontal: 12 },
-  heroStatVal: { fontFamily: fonts.semiBold, fontSize: 17, color: '#fff' },
-  heroStatLbl: { fontFamily: fonts.regular, fontSize: 10.5, color: 'rgba(255,255,255,0.65)', marginTop: 3 },
+  heroStat: { flex: 1, backgroundColor: colors.raised, borderRadius: 16, paddingVertical: 11, paddingHorizontal: 12 },
+  heroStatVal: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  heroStatLbl: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted, marginTop: 3 },
   heroActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 999, paddingVertical: 15 },
-  heroBtnText: { fontFamily: fonts.semiBold, fontSize: 15, color: '#06264d' },
-  settingsBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  snapCard: { backgroundColor: colors.surface, borderRadius: 24, padding: 18 },
+  heroBtn: { flex: 1, height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.text, borderRadius: 27 },
+  heroBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.onLight },
+  settingsBtn: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  snapCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 24, padding: 16 },
   snapHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   snapTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   snapSeg: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 999, padding: 3 },
@@ -317,12 +312,12 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
   link: { fontSize: 12, color: colors.accent200, fontFamily: fonts.regular },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 18, padding: 12 },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 12 },
   activityIco: { width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(77,163,255,0.14)', alignItems: 'center', justifyContent: 'center' },
   activityTitle: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
   activityMeta: { fontSize: 12, color: colors.neutral500, marginTop: 2, fontFamily: fonts.regular },
   activityDist: { fontSize: 15, color: colors.text, fontFamily: fonts.semiBold },
   activityTime: { fontSize: 11, color: colors.neutral500, marginTop: 2, fontFamily: fonts.regular },
-  emptyRuns: { backgroundColor: colors.surface, borderRadius: 20, padding: 22, alignItems: 'center', gap: 6 },
+  emptyRuns: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 22, alignItems: 'center', gap: 6 },
   emptyRunsTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginTop: 4 },
 });

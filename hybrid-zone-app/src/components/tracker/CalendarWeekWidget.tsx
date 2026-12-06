@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import { DayLabel, FULL_TO_DAY_LABEL, getWeekDays, weekRangeLabel } from '@/engine/calendar';
-import { useTrackerStore } from '@/store/trackerStore';
+import { useTrackerStore, activeSessions } from '@/store/trackerStore';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
@@ -14,7 +14,7 @@ export function CalendarWeekWidget() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { viewWeekOffset, viewDay, sessions, runSessions, selectDay, shiftWeek, resetToToday, isViewingToday } = useTrackerStore();
   const strengthDays = new Set(
-    Object.values(sessions)
+    Object.values(activeSessions(sessions))
       .map((s) => FULL_TO_DAY_LABEL[s.day])
       .filter((d): d is DayLabel => !!d),
   );
@@ -79,7 +79,7 @@ export function CalendarWeekWidget() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   navBtn: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   month: { fontFamily: fonts.medium, fontSize: 13, color: colors.text, letterSpacing: 0.2 },

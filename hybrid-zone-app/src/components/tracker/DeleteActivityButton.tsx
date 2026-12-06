@@ -36,5 +36,5 @@ export function DeleteActivityButton() {
 }
 
 const styles = StyleSheet.create({
-  btn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
 });

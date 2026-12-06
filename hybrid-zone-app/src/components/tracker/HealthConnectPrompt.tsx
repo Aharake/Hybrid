@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.neutral700 },
   list: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ico: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  ico: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   fine: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 17, color: colors.neutral500 },
   primary: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 15 },

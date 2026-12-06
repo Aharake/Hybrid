@@ -7,6 +7,10 @@ import { deleteAccount as deleteAccountRequest } from '@/api/me';
 import { useRootStore } from './rootStore';
 import { useTrackerStore, resetTrackerStore } from './trackerStore';
 import { useSubscriptionStore } from './subscriptionStore';
+import { readOfflineCache, setOfflineUser } from '@/engine/offlineSync';
+import { resetFoodStore } from './foodStore';
+import { resetHomeStore } from './homeStore';
+import { resetProgramStore } from '@/hooks/useProgramInfo';
 
 // Set once Google Cloud Console credentials exist (see README) — the Google
 // button in AuthScreen hides itself until this is present, so this file is
@@ -91,12 +95,13 @@ async function finishAuth(
   }
   await setStoredToken(token);
   set({ loading: false, user: data.user, error: null });
+  setOfflineUser(data.user);
   useTrackerStore.getState().hydrateFromBackend().catch(() => {});
   useSubscriptionStore.getState().loginUser(data.user.id).catch(() => {});
   return true;
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   loading: false,
   error: null,
@@ -109,6 +114,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
       useRootStore.getState().setPhase('onboarding');
       return;
     }
+    // Open straight away from the copy kept on the phone (works with no
+    // connection); the account check below then refreshes everything.
+    const cached = readOfflineCache();
+    if (cached) {
+      set({ user: cached.user });
+      useTrackerStore.getState().applyOfflineData(cached.tracker);
+      setOfflineUser(cached.user);
+      useRootStore.getState().setPhase('authenticated');
+    }
     let status: number | null = null; // null = couldn't reach the server
     try {
       const response = await apiFetch('/api/auth/get-session', { method: 'GET' });
@@ -116,7 +130,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
       if (response.ok) {
         const data = await response.json();
         if (data?.user) {
+          if (cached && cached.user.id !== data.user.id) {
+            // a different account's copy — don't mix them
+            resetTrackerStore();
+            resetFoodStore();
+    resetHomeStore();
+    resetProgramStore();
+          }
           set({ user: data.user });
+          setOfflineUser(data.user);
           useRootStore.getState().setPhase('authenticated');
           useTrackerStore.getState().hydrateFromBackend().catch(() => {});
           useSubscriptionStore.getState().loginUser(data.user.id).catch(() => {});
@@ -129,6 +151,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
     if (status === 401 || status === 403) {
       await clearStoredToken();
+      set({ user: null });
+      setOfflineUser(null);
+      resetTrackerStore();
+    resetFoodStore();
+    resetHomeStore();
+    resetProgramStore();
       useRootStore.getState().setPhase('onboarding');
       return;
     }
@@ -274,6 +302,8 @@ export const useAuthStore = create<AuthStore>((set) => ({
       const response = await apiFetch('/api/auth/update-user', { method: 'POST', body: JSON.stringify(fields) });
       if (!response.ok) return false;
       set((s) => (s.user ? { user: { ...s.user, ...fields } } : {}));
+      const u = get().user;
+      if (u) setOfflineUser(u);
       return true;
     } catch {
       return false;
@@ -294,7 +324,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
     await clearStoredToken();
     set({ user: null });
+    setOfflineUser(null); // deletes this account's copy on the phone
     resetTrackerStore();
+    resetFoodStore();
+    resetHomeStore();
+    resetProgramStore();
     useSubscriptionStore.getState().logoutUser().catch(() => {});
     useRootStore.getState().setPhase('loggedOut');
   },
@@ -312,7 +346,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
     await clearStoredToken();
     set({ user: null });
+    setOfflineUser(null); // deletes this account's copy on the phone
     resetTrackerStore();
+    resetFoodStore();
+    resetHomeStore();
+    resetProgramStore();
     useSubscriptionStore.getState().logoutUser().catch(() => {});
     useRootStore.getState().setPhase('loggedOut');
     return { ok: true };

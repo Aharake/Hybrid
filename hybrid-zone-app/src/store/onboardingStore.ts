@@ -22,6 +22,8 @@ export interface OnboardingFields {
   age: number;
   weightKg: number;
   heightCm: number;
+  // For the calorie-target estimate (Mifflin-St Jeor needs it); null = not answered.
+  sex: 'male' | 'female' | null;
   strengthExp: Level | null;
   includeRunning: boolean;
   runningExp: Level | null;
@@ -55,6 +57,7 @@ const initialFields: OnboardingFields = {
   age: 25,
   weightKg: 70,
   heightCm: 170,
+  sex: null,
   strengthExp: null,
   includeRunning: false,
   runningExp: null,

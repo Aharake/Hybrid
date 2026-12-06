@@ -9,10 +9,13 @@ import { AddExerciseSheet } from '@/components/tracker/AddExerciseSheet';
 import { Sheet } from '@/components/tracker/Sheet';
 import { Swipeable } from 'react-native-gesture-handler';
 import { ExerciseInfoSheet } from '@/components/tracker/ExerciseInfoSheet';
+import { ArrangeExercisesSheet } from '@/components/tracker/ArrangeSheets';
 import { TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrInfoIcon, TrPlayIcon, TrTrashIcon } from '@/icons';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { fmtClock } from '@/engine/trackerFormat';
 import { useTrackerStore, SessionExercise } from '@/store/trackerStore';
+import { useProgramInfo } from '@/hooks/useProgramInfo';
+import { liftTarget } from '@/engine/programEngine';
 import { weightToKg, weightUnitLabel, weightValueAuto, fmtWeightAuto } from '@/engine/units';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
@@ -37,6 +40,8 @@ export function SessionOverview() {
     workoutLogs,
     addSetTo,
     deleteExercise,
+    skippedExercises,
+    toggleExerciseSkipped,
     openSwapExercise,
     openAddExercise,
     viewExerciseAnalytics,
@@ -60,6 +65,8 @@ export function SessionOverview() {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [restPickerOpen, setRestPickerOpen] = useState(false);
   const [infoName, setInfoName] = useState<string | null>(null);
+  const [arrangeOpen, setArrangeOpen] = useState(false);
+  const programPlan = useProgramInfo().plan;
   const swipeRefs = useRef<Record<string, Swipeable | null>>({});
 
   const minimize = () => {
@@ -110,7 +117,9 @@ export function SessionOverview() {
       return;
     }
     if (!sess || !sess.exercises.length) return;
+    const skipped = useTrackerStore.getState().skippedExercises;
     const complete = (id: string) => {
+      if (skipped.includes(id)) return true;
       const r = sets[id] || [];
       return r.length > 0 && r.every((x) => x.done);
     };
@@ -156,6 +165,7 @@ export function SessionOverview() {
     Alert.alert(ex.name, undefined, [
       { text: 'View progress', onPress: () => viewExercise(ex) },
       { text: 'Swap exercise', onPress: () => openSwapExercise(activeSessionKey, ex.id) },
+      { text: skippedExercises.includes(ex.id) ? 'Turn back on' : 'Skip today', onPress: () => toggleSkip(ex) },
       {
         text: 'Remove exercise',
         style: 'destructive',
@@ -166,6 +176,44 @@ export function SessionOverview() {
           ]),
       },
       { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  // Switch an exercise off for today (or back on). If it was the open one, the next
+  // exercise still to do opens instead.
+  const toggleSkip = (ex: SessionExercise) => {
+    const turningOff = !skippedExercises.includes(ex.id);
+    toggleExerciseSkipped(ex.id);
+    if (!turningOff) return;
+    const open = useTrackerStore.getState().expandedExercises;
+    if (!open.includes(ex.id)) return;
+    const skippedNow = [...skippedExercises, ex.id];
+    const at = sess.exercises.findIndex((e) => e.id === ex.id);
+    const todo = (e: SessionExercise) => {
+      if (skippedNow.includes(e.id)) return false;
+      const r = sets[e.id] || [];
+      return !(r.length > 0 && r.every((x) => x.done));
+    };
+    const next = sess.exercises.slice(at + 1).find(todo) ?? sess.exercises.find(todo);
+    const rest = open.filter((id) => id !== ex.id);
+    useTrackerStore.setState({ expandedExercises: next && !rest.includes(next.id) ? [...rest, next.id] : rest });
+  };
+
+  // Swipe a whole exercise left to delete it. Asks first only if sets were already
+  // logged for it in this session (those would be lost).
+  const swipeDeleteExercise = (ex: SessionExercise) => {
+    const hasLogged = (sets[ex.id] || []).some((r) => r.done || r.touched);
+    const remove = () => {
+      swipeRefs.current[`ex:${ex.id}`]?.close();
+      deleteExercise(activeSessionKey, ex.id);
+    };
+    if (!hasLogged) {
+      remove();
+      return;
+    }
+    Alert.alert(`Remove ${ex.name}?`, "Sets you've logged for it in this session will be removed too.", [
+      { text: 'Keep it', style: 'cancel', onPress: () => swipeRefs.current[`ex:${ex.id}`]?.close() },
+      { text: 'Remove', style: 'destructive', onPress: remove },
     ]);
   };
 
@@ -225,8 +273,9 @@ export function SessionOverview() {
   };
 
   const restBusy = restTimer.status === 'running';
-  const doneExercises = sess.exercises.filter((e) => (sets[e.id] || []).length > 0 && (sets[e.id] || []).every((r) => r.done)).length;
-  const progressPct = sess.exercises.length ? Math.round((doneExercises / sess.exercises.length) * 100) : 0;
+  const todayExercises = sess.exercises.filter((e) => !skippedExercises.includes(e.id));
+  const doneExercises = todayExercises.filter((e) => (sets[e.id] || []).length > 0 && (sets[e.id] || []).every((r) => r.done)).length;
+  const progressPct = todayExercises.length ? Math.round((doneExercises / todayExercises.length) * 100) : 0;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -262,7 +311,7 @@ export function SessionOverview() {
             <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
           </View>
           <Text style={styles.progressText}>
-            {doneExercises} of {sess.exercises.length} exercises
+            {doneExercises} of {todayExercises.length} exercises
           </Text>
         </View>
       )}
@@ -275,11 +324,18 @@ export function SessionOverview() {
           <Text style={styles.meta}>
             {[...sess.muscleGroups.map((m) => m.name), `${sess.duration} min`, ...(workout.active ? [] : [`${sess.exercises.length} exercises`])].join(' · ')}
           </Text>
-          {workout.active && (
-            <Pressable style={styles.restChip} onPress={() => setRestPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose the rest time">
-              <Text style={styles.restChipText}>Rest {fmtClock(restTimer.duration)} after each set</Text>
-            </Pressable>
-          )}
+          <View style={styles.chipRow}>
+            {workout.active && (
+              <Pressable style={styles.restChip} onPress={() => setRestPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose the rest time">
+                <Text style={styles.restChipText}>Rest {fmtClock(restTimer.duration)} after each set</Text>
+              </Pressable>
+            )}
+            {sess.exercises.length > 1 && (
+              <Pressable style={styles.restChip} onPress={() => setArrangeOpen(true)} accessibilityRole="button" accessibilityLabel="Reorder or skip exercises">
+                <Text style={styles.restChipText}>Arrange</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
 
         <View style={{ gap: 10 }}>
@@ -291,30 +347,61 @@ export function SessionOverview() {
             const lastTime = previousSets[ex.name.toLowerCase()];
             const firstUndone = rows.findIndex((r) => !r.done);
             const complete = rows.length > 0 && rows.every((r) => r.done);
+            const skipped = skippedExercises.includes(ex.id);
             return (
-              <Animated.View key={ex.id} style={[styles.card, isExpanded && styles.cardOpen, complete && !isExpanded && styles.cardDone]} layout={LinearTransition.duration(220)}>
+              <Swipeable
+                key={ex.id}
+                ref={(r) => {
+                  swipeRefs.current[`ex:${ex.id}`] = r;
+                }}
+                renderRightActions={() => (
+                  <Pressable style={styles.swipeDeleteEx} onPress={() => swipeDeleteExercise(ex)} accessibilityRole="button" accessibilityLabel={`Delete ${ex.name}`}>
+                    <TrTrashIcon size={20} color="#ededef" />
+                    <Text style={styles.swipeDeleteExText}>Delete</Text>
+                  </Pressable>
+                )}
+                rightThreshold={48}
+                overshootRight={false}
+              >
+              <Animated.View style={[styles.card, isExpanded && !skipped && styles.cardOpen, ((complete && !isExpanded) || skipped) && styles.cardDone]} layout={LinearTransition.duration(220)}>
                 {/* Tap to open or close; hold for View progress, Swap and Remove. */}
                 <Pressable
                   style={styles.cardHead}
-                  onPress={() => toggleExpandExercise(ex.id)}
+                  onPress={() => (skipped ? toggleSkip(ex) : toggleExpandExercise(ex.id))}
                   onLongPress={() => openExerciseMenu(ex)}
                   delayLongPress={450}
                   accessibilityHint="Hold for more options"
                 >
-                  <View style={styles.exNameRow}>
-                    {complete && <TrCheckIcon size={15} color={colors.green} />}
-                    <Text style={[styles.exName, isExpanded && styles.exNameOpen]} numberOfLines={1}>
-                      {ex.name}
-                    </Text>
-                    <Pressable hitSlop={10} onPress={() => setInfoName(ex.name)} style={styles.infoBtn} accessibilityRole="button" accessibilityLabel={`How to do ${ex.name}`}>
-                      <TrInfoIcon size={16} color={colors.neutral500} />
-                    </Pressable>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.exNameRow}>
+                      {complete && <TrCheckIcon size={15} color={colors.green} />}
+                      <Text style={[styles.exName, isExpanded && styles.exNameOpen]} numberOfLines={1}>
+                        {ex.name}
+                      </Text>
+                      <Pressable hitSlop={10} onPress={() => setInfoName(ex.name)} style={styles.infoBtn} accessibilityRole="button" accessibilityLabel={`How to do ${ex.name}`}>
+                        <TrInfoIcon size={16} color={colors.neutral500} />
+                      </Pressable>
+                    </View>
+                    {/* What the program asks for this week */}
+                    {(() => {
+                      const t = liftTarget(programPlan, activeSessionKey, ex.name);
+                      return t && !skipped ? (
+                        <Text style={styles.exTarget} numberOfLines={2}>
+                          {t.sets} × {t.reps}
+                          {t.note ? ` · ${t.note}` : ''}
+                        </Text>
+                      ) : null;
+                    })()}
                   </View>
                   <View style={styles.cardHeadRight}>
-                    <Text style={styles.exCount}>{isExpanded ? `${doneCount} of ${totalSets}` : `${doneCount}/${totalSets}`}</Text>
+                    {skipped ? (
+                      <Text style={styles.exCount}>Off today · tap to turn on</Text>
+                    ) : (
+                      <Text style={styles.exCount}>{isExpanded ? `${doneCount} of ${totalSets}` : `${doneCount}/${totalSets}`}</Text>
+                    )}
                   </View>
                 </Pressable>
-                {isExpanded && (
+                {isExpanded && !skipped && (
                   <Animated.View style={styles.cardBody} entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} layout={LinearTransition.duration(220)}>
                     {rows.length ? (
                       <>
@@ -341,7 +428,7 @@ export function SessionOverview() {
                               }}
                               renderRightActions={() => (
                                 <Pressable style={styles.swipeDelete} onPress={() => deleteSet(ex.id, i)} accessibilityRole="button" accessibilityLabel={`Delete set ${i + 1}`}>
-                                  <TrTrashIcon size={19} color="#fff" />
+                                  <TrTrashIcon size={19} color="#ededef" />
                                 </Pressable>
                               )}
                               rightThreshold={36}
@@ -406,6 +493,7 @@ export function SessionOverview() {
                   </Animated.View>
                 )}
               </Animated.View>
+              </Swipeable>
             );
           })}
           <Pressable style={styles.addExBtn} onPress={() => openAddExercise(activeSessionKey)}>
@@ -456,6 +544,7 @@ export function SessionOverview() {
 
       <SwapExerciseSheet />
       <AddExerciseSheet />
+      <ArrangeExercisesSheet sessionKey={activeSessionKey} visible={arrangeOpen} onClose={() => setArrangeOpen(false)} />
 
       <Sheet visible={restPickerOpen} onClose={() => setRestPickerOpen(false)} title="Rest time" zIndex={60}>
         <View style={styles.choiceRow}>
@@ -586,7 +675,7 @@ const styles = StyleSheet.create({
   h1: { fontFamily: fonts.bold, fontSize: 38, letterSpacing: -0.6, color: colors.text, lineHeight: 42 },
   meta: { fontSize: 14, color: colors.neutral500, marginTop: 6, fontFamily: fonts.regular },
   tags: { fontSize: 14, color: colors.strength, marginTop: 4, fontFamily: fonts.medium },
-  renameInput: { width: '100%', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 16, color: colors.text, fontFamily: fonts.medium },
+  renameInput: { width: '100%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 16, color: colors.text, fontFamily: fonts.medium },
   renameError: { fontSize: 12.5, color: colors.red, fontFamily: fonts.regular },
   renameSave: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 15 },
   renameSaveText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.bg },
@@ -599,7 +688,8 @@ const styles = StyleSheet.create({
   progressText: { fontSize: 11.5, color: colors.neutral500, fontFamily: fonts.regular },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 20, paddingHorizontal: 22, gap: 12 },
   cardHeadRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  exNameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  exNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  exTarget: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.subtle },
   infoBtn: { padding: 2 },
   exName: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 17, color: colors.text },
   exNameOpen: { fontFamily: fonts.semiBold },
@@ -624,7 +714,7 @@ const styles = StyleSheet.create({
   setPrev: { fontSize: 15, color: colors.neutral500, fontFamily: fonts.regular },
   numBox: { height: 48, borderRadius: 14, backgroundColor: '#26262a', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
   numBoxDone: { backgroundColor: '#26262a' },
-  numBoxCurrent: { backgroundColor: '#f5f5f6', borderColor: '#f5f5f6' },
+  numBoxCurrent: { backgroundColor: '#ededef', borderColor: '#ededef' },
   numInput: { textAlign: 'center', fontFamily: fonts.semiBold, fontSize: 18, padding: 0, width: '100%' },
   setCheck: { height: 44, width: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#3a3a3f', alignItems: 'center', justifyContent: 'center' },
   setCheckDone: { backgroundColor: colors.green, borderColor: colors.green },
@@ -636,6 +726,9 @@ const styles = StyleSheet.create({
   discardBtn: { alignItems: 'center', paddingVertical: 10 },
   discardText: { fontSize: 15, color: colors.red, fontFamily: fonts.medium },
   swipeDelete: { width: 64, height: 48, marginLeft: 8, borderRadius: 14, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swipeDeleteEx: { width: 92, marginLeft: 10, borderRadius: 26, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  swipeDeleteExText: { fontFamily: fonts.medium, fontSize: 12, color: '#ededef' },
   restChip: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: '#141416', borderWidth: 1, borderColor: '#242428', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   restChipText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.accent200 },
   restFloat: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 25 },

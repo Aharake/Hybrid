@@ -20,7 +20,7 @@ export function ViewAllOverview() {
 
   const viewDayFull = DAY_FULL_MAP[viewDay];
   const sessionKeys = Object.keys(sessions) as SessionKey[];
-  const viewStrengthKey = sessionKeys.find((key) => sessions[key].day === viewDayFull) || null;
+  const viewStrengthKey = sessionKeys.find((key) => sessions[key].day === viewDayFull && !sessions[key].paused) || null;
   const viewEx = viewStrengthKey ? sessions[viewStrengthKey].exercises : [];
   const doneCount = viewEx.filter((ex) => (sets[ex.id] || []).some((r) => r.done)).length;
   const doneLive = `${doneCount}/${viewEx.length}`;
@@ -102,7 +102,7 @@ export function ViewAllOverview() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
   arrangeBtn: { minWidth: 34, alignItems: 'flex-end' },
   arrangeText: { fontFamily: fonts.semiBold, fontSize: 13.5, color: colors.accent200 },

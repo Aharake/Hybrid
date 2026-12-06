@@ -18,6 +18,9 @@ import { useAuthStore } from '@/store/authStore';
 import { useSubscriptionStore } from '@/store/subscriptionStore';
 import { useHealthStore } from '@/store/healthStore';
 import { useTrackerStore } from '@/store/trackerStore';
+import { startOfflineSync } from '@/engine/offlineSync';
+import { startLiveWorkout } from '@/engine/liveWorkout';
+import { startWidgetSync } from '@/engine/widgetSync';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -42,6 +45,9 @@ export default function App() {
 
   useEffect(() => {
     useHealthStore.getState().init();
+    startOfflineSync();
+    startLiveWorkout();
+    startWidgetSync();
   }, []);
 
   // If the app opened while offline (signed in, but the account couldn't be

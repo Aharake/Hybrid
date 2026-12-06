@@ -20,6 +20,9 @@ export interface SessionExercise {
 export interface Session {
   day: string;
   duration: number;
+  // Switched off in the program list: kept, but not scheduled (no "today" card,
+  // not on the week strip, not counted toward the week's plan).
+  paused?: boolean;
   muscleGroups: { name: MuscleGroupKey; current: number; max: number }[];
   exercises: SessionExercise[];
 }

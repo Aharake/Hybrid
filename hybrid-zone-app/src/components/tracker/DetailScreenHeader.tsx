@@ -40,7 +40,7 @@ export function DetailScreenHeader({ title, onClose, variant = 'back', right }: 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18, position: 'relative' },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   // Clears the widest side (two icon buttons + their gap) on both edges, so
   // the title's own centered box is never pushed around by what's beside it.
   titleWrap: { position: 'absolute', left: 90, right: 90, top: 18, height: 34, alignItems: 'center', justifyContent: 'center' },

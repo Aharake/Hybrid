@@ -76,7 +76,7 @@ function Stat({ label, val }: { label: string; val: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 30, alignItems: 'center', gap: 16 },
   time: { fontSize: 11.5, color: colors.neutral500, fontFamily: fonts.regular },
   routeWrap: { paddingVertical: 16, width: '100%' },

@@ -33,6 +33,7 @@ import {
 import { StatsInput, WeeklyGoalConfig, DEFAULT_WEEKLY_GOAL, computeDataHighlights } from '@/engine/stats';
 import { activityDaysAgo } from '@/engine/records';
 import { buildRunPlans } from '@/engine/programBuilder';
+import { programSessionNames, type WeekPlan } from '@/engine/programEngine';
 import { useHealthStore } from '@/store/healthStore';
 
 export { EXERCISE_POOL };
@@ -114,6 +115,7 @@ function persistProgram(
       key,
       day: sessions[key].day,
       duration: sessions[key].duration,
+      paused: !!sessions[key].paused,
       exercises: sessions[key].exercises.map((ex) => ({ name: ex.name, group: ex.group, sets: ex.sets, previous: ex.previous ?? null })),
     })),
     runDays: (Object.keys(runSessions) as DayLabel[]).map((day) => {
@@ -124,14 +126,68 @@ function persistProgram(
   saveProgram(payload)
     .then(() => {
       programSyncEnabled = true;
+      if (useTrackerStore.getState().programDirty) useTrackerStore.setState({ programDirty: false });
     })
-    .catch(() => {});
+    // Offline (or a server hiccup): remember that this phone has program changes
+    // the account doesn't, so they're sent later instead of being overwritten.
+    .catch(() => useTrackerStore.setState({ programDirty: true }));
 }
 
 // Per-account settings (units, rest timer, run defaults) follow the user to a
 // new device; a failed save just means this device keeps the value locally.
 function persistSettings(settings: AppSettings): void {
-  savePreferences({ settings }).catch(() => {});
+  savePreferences({ settings }).catch(() =>
+    // Kept and re-sent when the connection is back (see retryUnsynced).
+    useTrackerStore.setState((s) => ({ pendingSettings: { ...(s.pendingSettings ?? {}), ...settings } })),
+  );
+}
+
+// The day order Monday..Sunday for a full day name ("Tuesday" -> 1); unknown days sort last.
+function dayIndexOf(day: string): number {
+  const label = FULL_TO_DAY_LABEL[day];
+  return label ? DAY_LABELS.indexOf(label) : 99;
+}
+
+// Sessions in week order (Monday first) — the order the program list shows them in.
+function sortSessionsByDay(sessions: Record<SessionKey, Session>): Record<SessionKey, Session> {
+  const keys = Object.keys(sessions).sort((a, b) => dayIndexOf(sessions[a].day) - dayIndexOf(sessions[b].day));
+  const out: Record<SessionKey, Session> = {};
+  keys.forEach((k) => {
+    out[k] = sessions[k];
+  });
+  return out;
+}
+
+// The sessions that are switched on — what the week strip, "today" and the stats use.
+export function activeSessions(sessions: Record<SessionKey, Session>): Record<SessionKey, Session> {
+  const out: Record<SessionKey, Session> = {};
+  Object.keys(sessions).forEach((k) => {
+    if (!sessions[k].paused) out[k] = sessions[k];
+  });
+  return out;
+}
+
+// What the app keeps on the phone so it opens (and keeps working) with no connection.
+export interface OfflineTrackerData {
+  sessions: Record<SessionKey, Session>;
+  runSessions: Partial<Record<DayLabel, RunSessionPlan>>;
+  programCreatedAt: number | null;
+  activeSessionKey: SessionKey;
+  workoutLogs: WorkoutLogRecord[];
+  cardio: CardioRecord[];
+  customExercises: SavedExercise[];
+  pendingLogs: TrackerStore['pendingLogs'];
+  pendingCardio: TrackerStore['pendingCardio'];
+  programDirty: boolean;
+  pendingSettings: AppSettings | null;
+  pendingMetrics: boolean;
+  enabled: TrackerStore['enabled'];
+  order: TrackerStore['order'];
+  unitSystem: UnitSystem;
+  runType: RunType;
+  distanceGoal: number;
+  restDuration: number;
+  weeklyGoal: WeeklyGoalConfig;
 }
 
 /* ---------------- activities, built from the account's real records ---------------- */
@@ -423,7 +479,7 @@ export const METRIC_INFO: Record<'goal' | 'consistency' | 'volume', { title: str
 
 /* ---------------- STORE ---------------- */
 
-interface TrackerStore {
+export interface TrackerStore {
   // units system — everything is stored in metric (kg/km); these only
   // affect display formatting (see engine/units.ts) and the Account ->
   // Units of Measure picker.
@@ -485,7 +541,15 @@ interface TrackerStore {
   // retried on the next launch, save or manual refresh so nothing is lost.
   pendingLogs: { sessionKey: string; sets: { exerciseName: string; reps: number; weight: number }[]; durationSec: number; date: number; localId: string }[];
   pendingCardio: (CardioRecord & { title: string })[];
+  // Program edits / settings made while offline, still to be sent to the account.
+  programDirty: boolean;
+  pendingSettings: AppSettings | null;
+  pendingMetrics: boolean;
+  // True once the account has answered at least once this launch.
+  serverSynced: boolean;
   retryUnsynced: () => Promise<void>;
+  exportOfflineData: () => OfflineTrackerData;
+  applyOfflineData: (d: OfflineTrackerData) => void;
   // Everything the stats engine needs, in one object.
   getStatsInput: () => StatsInput;
   deleteActivity: (index: number) => Promise<boolean>;
@@ -605,6 +669,19 @@ interface TrackerStore {
   closeSwapExercise: () => void;
   performSwap: (newName: string) => void;
   deleteExercise: (sessionKey: SessionKey, exId: string) => void;
+  // Arrange: new exercise order for a session / new order of the week's sessions
+  // (they swap onto each other's days), and switching a session off or on.
+  reorderExercises: (sessionKey: SessionKey, ids: string[]) => void;
+  reorderSessions: (keys: SessionKey[]) => void;
+  // Replace the program with a split template laid out on the given days, plus runs.
+  applyProgramTemplate: (splitKey: string, liftDays: DayLabel[], runDays: DayLabel[]) => void;
+  // Lay a program week into the schedule: 'replace' when a program is chosen, 'sync'
+  // each new week (updates set counts and runs, keeps the person's swaps and extras).
+  applyProgramPlan: (plan: WeekPlan, mode: 'replace' | 'sync') => void;
+  toggleSessionPaused: (key: SessionKey) => void;
+  // Exercises switched off for this workout only (cleared when it ends).
+  skippedExercises: string[];
+  toggleExerciseSkipped: (exId: string) => void;
   addExerciseFor: SessionKey | null;
   addExerciseSearch: string;
   openAddExercise: (sessionKey: SessionKey) => void;
@@ -782,9 +859,14 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   cardio: [],
   pendingLogs: [],
   pendingCardio: [],
+  programDirty: false,
+  pendingSettings: null,
+  pendingMetrics: false,
+  serverSynced: false,
   accountLoaded: false,
   hydrateFromBackend: async () => {
-    set({ accountLoaded: false });
+    // accountLoaded isn't reset here: when the app opened from the phone's offline
+    // copy, the screens keep showing it while the account loads in the background.
     const [programRes, prefsRes, runActivitiesRes, workoutLogsRes, customExercisesRes] = await Promise.allSettled([
       getProgram(),
       getPreferences(),
@@ -808,17 +890,32 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     }
 
     // Records first, so the program below can show real "previous" weights.
-    if (workoutLogsRes.status === 'fulfilled') set({ workoutLogs: workoutLogsRes.value.map(workoutLogFromResponse) });
-    if (runActivitiesRes.status === 'fulfilled') set({ cardio: runActivitiesRes.value.map(cardioFromResponse) });
+    // Workouts/runs saved on this phone while offline aren't on the server yet —
+    // keep them alongside the server's list until they've uploaded.
+    if (workoutLogsRes.status === 'fulfilled')
+      set((s) => {
+        const localOnly = s.workoutLogs.filter((l) => s.pendingLogs.some((p) => p.localId === l.id));
+        return { workoutLogs: [...localOnly, ...workoutLogsRes.value.map(workoutLogFromResponse)] };
+      });
+    if (runActivitiesRes.status === 'fulfilled')
+      set((s) => {
+        const localOnly = s.cardio.filter((c) => s.pendingCardio.some((p) => p.id === c.id));
+        return { cardio: [...localOnly, ...runActivitiesRes.value.map(cardioFromResponse)] };
+      });
     set((s) => ({ activities: buildActivities(s.workoutLogs, s.cardio) }));
 
     if (programRes.status === 'fulfilled') {
       // The account answered (with a program or with "none yet"), so it's safe
       // to write program edits back from now on.
       enableProgramSync();
+      set({ serverSynced: true });
       const p = programRes.value;
       if (p) set({ programCreatedAt: new Date(p.createdAt).getTime() });
-      if (p && p.sessions.length > 0) {
+      if (get().programDirty) {
+        // This phone changed the program while offline — send that up rather
+        // than replacing it with the account's older copy.
+        persistProgram(get().sessions, get().runSessions, 'custom', true);
+      } else if (p && p.sessions.length > 0) {
         const sessions: Record<SessionKey, Session> = {};
         p.sessions.forEach((sess) => {
           const exercises: SessionExercise[] = sess.exercises.map((ex) => ({
@@ -828,7 +925,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
             sets: ex.sets,
             previous: ex.previous ?? null,
           }));
-          sessions[sess.key] = { day: sess.day, duration: sess.duration, exercises, muscleGroups: deriveMuscleGroups(exercises) };
+          sessions[sess.key] = { day: sess.day, duration: sess.duration, paused: !!sess.paused, exercises, muscleGroups: deriveMuscleGroups(exercises) };
         });
         const runSessions: Partial<Record<DayLabel, RunSessionPlan>> = {};
         (p.runDays ?? []).forEach((rd) => {
@@ -843,7 +940,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
           };
         });
         set((s) => ({
-          sessions: withPreviousWeights(sessions, s.workoutLogs),
+          sessions: withPreviousWeights(sortSessionsByDay(sessions), s.workoutLogs),
           runSessions,
           activeSessionKey: Object.keys(sessions)[0] ?? s.activeSessionKey,
         }));
@@ -900,7 +997,24 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   },
 
   retryUnsynced: async () => {
-    const { pendingLogs, pendingCardio } = get();
+    const { pendingLogs, pendingCardio, programDirty, pendingSettings, pendingMetrics } = get();
+    if (programDirty) persistProgram(get().sessions, get().runSessions, 'custom', true);
+    if (pendingSettings) {
+      try {
+        await savePreferences({ settings: pendingSettings });
+        set({ pendingSettings: null });
+      } catch {
+        // still offline
+      }
+    }
+    if (pendingMetrics) {
+      try {
+        await savePreferences({ enabledMetrics: get().enabled });
+        set({ pendingMetrics: false });
+      } catch {
+        // still offline
+      }
+    }
     for (const p of pendingLogs) {
       try {
         const saved = await saveWorkoutLog(p.sessionKey, p.sets, { durationSec: p.durationSec, date: new Date(p.date).toISOString() });
@@ -931,7 +1045,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       now: Date.now(),
       activities: s.activities,
       workoutLogs: s.workoutLogs,
-      sessions: s.sessions,
+      sessions: activeSessions(s.sessions),
       runSessions: s.runSessions,
       health: useHealthStore.getState().snapshot,
       unitSystem: s.unitSystem,
@@ -1104,7 +1218,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       if (!dayShort) return;
       if (isCustom) {
         const exercises = (sourceSessions as Record<string, { exercises: SessionExercise[] }>)[sessName].exercises;
-        newSessions[sessName] = { duration: Math.max(30, exercises.length * 11), muscleGroups: deriveMuscleGroups(exercises), exercises, day: DAY_FULL_MAP[dayShort] };
+        newSessions[sessName] = { duration: Math.max(30, exercises.length * 11), muscleGroups: deriveMuscleGroups(exercises), exercises, day: DAY_FULL_MAP[dayShort], paused: existing[sessName]?.paused };
       } else if (existing[sessName]) {
         // Same session name as one the user already has — keep their swaps,
         // additions and deletions; only the day can change.
@@ -1125,7 +1239,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     });
     const newRunSessions = { ...keptRuns, ...buildRunPlans(freshDays, 'fun', 'intermediate') };
 
-    get().setProgram(withPreviousWeights(newSessions, get().workoutLogs), newRunSessions, pe.splitKey, true);
+    get().setProgram(withPreviousWeights(sortSessionsByDay(newSessions), get().workoutLogs), newRunSessions, pe.splitKey, true);
     set({ programEdit: null });
   },
 
@@ -1404,7 +1518,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   },
   toggleMetric: (context, id) => {
     set((s) => ({ enabled: { ...s.enabled, [context]: { ...s.enabled[context], [id]: !s.enabled[context][id] } } }));
-    savePreferences({ enabledMetrics: get().enabled }).catch(() => {});
+    savePreferences({ enabledMetrics: get().enabled }).catch(() => set({ pendingMetrics: true }));
   },
   overviewContext: 'home',
   setOverviewContext: (context) => set({ overviewContext: context }),
@@ -1455,6 +1569,141 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       };
     });
     persistProgram(get().sessions, get().runSessions);
+  },
+  reorderExercises: (sessionKey, ids) => {
+    const session = get().sessions[sessionKey];
+    if (!session) return;
+    const byId = new Map(session.exercises.map((e) => [e.id, e]));
+    const ordered = ids.map((id) => byId.get(id)).filter((e): e is SessionExercise => !!e);
+    // Anything not in `ids` (shouldn't happen) keeps its place at the end.
+    session.exercises.forEach((e) => {
+      if (!ids.includes(e.id)) ordered.push(e);
+    });
+    set((s) => ({ sessions: { ...s.sessions, [sessionKey]: { ...session, exercises: ordered } } }));
+    persistProgram(get().sessions, get().runSessions);
+  },
+  reorderSessions: (keys) => {
+    const sessions = get().sessions;
+    // The days stay the same; the sessions move onto them in the new order
+    // (dragging Lower B above Upper A puts Lower B on Upper A's day).
+    const days = keys.map((k) => sessions[k]?.day).filter((d): d is string => !!d).sort((a, b) => dayIndexOf(a) - dayIndexOf(b));
+    const next: Record<SessionKey, Session> = {};
+    keys.forEach((k, i) => {
+      if (sessions[k]) next[k] = { ...sessions[k], day: days[i] ?? sessions[k].day };
+    });
+    Object.keys(sessions).forEach((k) => {
+      if (!next[k]) next[k] = sessions[k];
+    });
+    set({ sessions: sortSessionsByDay(next) });
+    persistProgram(get().sessions, get().runSessions);
+  },
+  applyProgramTemplate: (splitKey, liftDays, runDays) => {
+    const tmpl = SPLIT_TEMPLATES[splitKey];
+    if (!tmpl) return;
+    const names = Object.keys(tmpl.sessions);
+    const sessions: Record<SessionKey, Session> = {};
+    names.forEach((name, i) => {
+      const day = liftDays[i % Math.max(1, liftDays.length)];
+      if (!day) return;
+      sessions[name] = { ...(tmpl.sessions[name] as Omit<Session, 'day'>), day: DAY_FULL_MAP[day] };
+    });
+    const runPlans = buildRunPlans(runDays, 'fun', 'intermediate');
+    get().setProgram(withPreviousWeights(sortSessionsByDay(sessions), get().workoutLogs), runPlans, splitKey, true);
+  },
+  applyProgramPlan: (plan, mode) => {
+    const stamp = Date.now().toString(36);
+    const planned: Record<SessionKey, Session> = {};
+    plan.sessions.forEach((ps, si) => {
+      const exercises: SessionExercise[] = ps.lifts.map((l, i) => ({ id: `p${stamp}${si}x${i}`, name: l.name, group: l.group, sets: l.sets, previous: null }));
+      planned[ps.name] = { day: DAY_FULL_MAP[ps.day], duration: ps.minutes, exercises, muscleGroups: deriveMuscleGroups(exercises) };
+    });
+    let next: Record<SessionKey, Session>;
+    if (mode === 'replace') {
+      next = planned;
+    } else {
+      const cur = get().sessions;
+      const owned = new Set(programSessionNames(plan.programId));
+      next = {};
+      Object.keys(cur).forEach((k) => {
+        if (!owned.has(k)) {
+          next[k] = cur[k]; // the person's own sessions stay as they are
+          return;
+        }
+        const p = planned[k];
+        if (!p) return; // not on the plan this week (it comes back when it is)
+        const exercises = cur[k].exercises.map((ex) => {
+          const t = p.exercises.find((x) => x.name.toLowerCase() === ex.name.toLowerCase());
+          return t ? { ...ex, sets: t.sets } : ex;
+        });
+        next[k] = { ...cur[k], exercises, duration: p.duration, muscleGroups: deriveMuscleGroups(exercises) };
+      });
+      Object.keys(planned).forEach((k) => {
+        if (!next[k]) next[k] = planned[k];
+      });
+    }
+    const keepActive = get().activeSessionKey;
+    get().setProgram(withPreviousWeights(sortSessionsByDay(next), get().workoutLogs), plan.runs, plan.programId, true);
+    if (mode === 'sync' && next[keepActive]) set({ activeSessionKey: keepActive });
+  },
+  toggleSessionPaused: (key) => {
+    const session = get().sessions[key];
+    if (!session) return;
+    set((s) => ({ sessions: { ...s.sessions, [key]: { ...session, paused: !session.paused } } }));
+    persistProgram(get().sessions, get().runSessions);
+  },
+  skippedExercises: [],
+  toggleExerciseSkipped: (exId) =>
+    set((s) => ({ skippedExercises: s.skippedExercises.includes(exId) ? s.skippedExercises.filter((x) => x !== exId) : [...s.skippedExercises, exId] })),
+  exportOfflineData: () => {
+    const s = get();
+    return {
+      sessions: s.sessions,
+      runSessions: s.runSessions,
+      programCreatedAt: s.programCreatedAt,
+      activeSessionKey: s.activeSessionKey,
+      workoutLogs: s.workoutLogs,
+      cardio: s.cardio,
+      customExercises: s.customExercises,
+      pendingLogs: s.pendingLogs,
+      pendingCardio: s.pendingCardio,
+      programDirty: s.programDirty,
+      pendingSettings: s.pendingSettings,
+      pendingMetrics: s.pendingMetrics,
+      enabled: s.enabled,
+      order: s.order,
+      unitSystem: s.unitSystem,
+      runType: s.runType,
+      distanceGoal: s.distanceGoal,
+      restDuration: s.restTimer.duration,
+      weeklyGoal: s.weeklyGoal,
+    };
+  },
+  applyOfflineData: (d) => {
+    // Saved from this account on this phone, so edits may sync back from here on.
+    enableProgramSync();
+    set((s) => ({
+      sessions: d.sessions ?? s.sessions,
+      runSessions: d.runSessions ?? s.runSessions,
+      programCreatedAt: d.programCreatedAt ?? s.programCreatedAt,
+      activeSessionKey: d.activeSessionKey ?? s.activeSessionKey,
+      workoutLogs: d.workoutLogs ?? [],
+      cardio: d.cardio ?? [],
+      activities: buildActivities(d.workoutLogs ?? [], d.cardio ?? []),
+      customExercises: d.customExercises ?? s.customExercises,
+      pendingLogs: d.pendingLogs ?? [],
+      pendingCardio: d.pendingCardio ?? [],
+      programDirty: !!d.programDirty,
+      pendingSettings: d.pendingSettings ?? null,
+      pendingMetrics: !!d.pendingMetrics,
+      enabled: d.enabled ?? s.enabled,
+      order: d.order ? mergeMetricOrder(s.order, d.order) : s.order,
+      unitSystem: d.unitSystem ?? s.unitSystem,
+      runType: d.runType ?? s.runType,
+      distanceGoal: d.distanceGoal ?? s.distanceGoal,
+      restTimer: d.restDuration ? { ...s.restTimer, duration: d.restDuration, remaining: s.restTimer.status === 'idle' ? d.restDuration : s.restTimer.remaining } : s.restTimer,
+      weeklyGoal: d.weeklyGoal ?? s.weeklyGoal,
+      accountLoaded: true,
+    }));
   },
   addExerciseFor: null,
   addExerciseSearch: '',
@@ -1536,6 +1785,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       workout: { active: false, seconds: 0, startedAt: null },
       restTimer: { ...s.restTimer, status: 'idle' },
       workoutSnapshotCounts: null,
+      skippedExercises: [],
     }));
     cancelRestOver().catch(() => {});
   },
@@ -1557,7 +1807,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     cancelRestOver().catch(() => {}); // no "rest over" buzz after the workout has ended
     const record: WorkoutLogRecord = { id: localId, sessionKey: activeSessionKey, date, durationSec, sets: newSets };
     set((s) => {
-      const base = { workout: { active: false, seconds: 0, startedAt: null }, restTimer: { ...s.restTimer, status: 'idle' as const }, workoutSnapshotCounts: null, sets: nextSets };
+      const base = { workout: { active: false, seconds: 0, startedAt: null }, restTimer: { ...s.restTimer, status: 'idle' as const }, workoutSnapshotCounts: null, sets: nextSets, skippedExercises: [] as string[] };
       if (newSets.length === 0) return base;
       const workoutLogs = [record, ...s.workoutLogs];
       const workoutSummary: WorkoutSummaryData = {
@@ -1587,6 +1837,9 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       return { ok: true };
     } catch (err) {
       set((s) => ({ pendingLogs: [...s.pendingLogs, { sessionKey: activeSessionKey, sets: newSets, durationSec, date, localId }] }));
+      // No connection (fetch itself failed): that's expected offline — it's saved
+      // on the phone and uploads by itself later, so don't raise an alarm.
+      if (err instanceof TypeError) return { ok: true };
       return { ok: false, error: err instanceof Error ? err.message : 'Failed to save workout.' };
     }
   },

@@ -183,7 +183,7 @@ interface CanvasProps {
   unitSystem: UnitSystem;
 }
 
-function Brand({ u, color = '#fff' }: { u: number; color?: string }) {
+function Brand({ u, color = '#ededef' }: { u: number; color?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * u }}>
       <Image source={require('../../../assets/logo-mark.png')} style={{ width: 20 * u, height: 20 * u, tintColor: color }} resizeMode="contain" />
@@ -192,7 +192,7 @@ function Brand({ u, color = '#fff' }: { u: number; color?: string }) {
   );
 }
 
-function StatRow({ items, u, color = '#fff', dim = 'rgba(255,255,255,0.6)' }: { items: Item[]; u: number; color?: string; dim?: string }) {
+function StatRow({ items, u, color = '#ededef', dim = 'rgba(255,255,255,0.6)' }: { items: Item[]; u: number; color?: string; dim?: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 22 * u }}>
       {items.map((it) => (
@@ -314,41 +314,41 @@ function ShareCanvas({ design, w, summary, health, primary, known, photoUri, det
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Image source={require('../../../assets/logo-mark.png')} style={{ width: 22 * u, height: 22 * u, tintColor: '#fff' }} resizeMode="contain" />
-                <RoutePolylineSvg route={route} size={46 * u} color="#fff" />
+                <Image source={require('../../../assets/logo-mark.png')} style={{ width: 22 * u, height: 22 * u, tintColor: '#ededef' }} resizeMode="contain" />
+                <RoutePolylineSvg route={route} size={46 * u} color="#ededef" />
               </View>
               <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.35)', marginVertical: 11 * u }} />
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 * u }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 30 * u, color: '#fff' }}>{dist}</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 30 * u, color: '#ededef' }}>{dist}</Text>
                 <Text style={{ fontSize: 13 * u, color: 'rgba(255,255,255,0.75)' }}>{unit}</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 20 * u, marginTop: 9 * u }}>
                 <View>
                   <Text style={lbl}>Pace</Text>
-                  <Text style={{ fontFamily: fonts.semiBold, fontSize: 13.5 * u, color: '#fff', marginTop: 2 * u }}>{pace}</Text>
+                  <Text style={{ fontFamily: fonts.semiBold, fontSize: 13.5 * u, color: '#ededef', marginTop: 2 * u }}>{pace}</Text>
                 </View>
                 <View>
                   <Text style={lbl}>Time</Text>
-                  <Text style={{ fontFamily: fonts.semiBold, fontSize: 13.5 * u, color: '#fff', marginTop: 2 * u }}>{time}</Text>
+                  <Text style={{ fontFamily: fonts.semiBold, fontSize: 13.5 * u, color: '#ededef', marginTop: 2 * u }}>{time}</Text>
                 </View>
               </View>
             </View>
           ) : (
             <View style={{ alignItems: 'center' }}>
-              <Image source={require('../../../assets/logo-mark.png')} style={{ width: 22 * u, height: 22 * u, tintColor: '#fff' }} resizeMode="contain" />
+              <Image source={require('../../../assets/logo-mark.png')} style={{ width: 22 * u, height: 22 * u, tintColor: '#ededef' }} resizeMode="contain" />
               <View style={{ marginTop: 14 * u }}>
-                <RoutePolylineSvg route={route} size={78 * u} color="#fff" />
+                <RoutePolylineSvg route={route} size={78 * u} color="#ededef" />
               </View>
               <Text style={[lbl, { marginTop: 14 * u }]}>Distance</Text>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 30 * u, color: '#fff', marginTop: 2 * u }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 30 * u, color: '#ededef', marginTop: 2 * u }}>
                 {dist} {unit}
               </Text>
               <View style={{ width: 74 * u, height: 1, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 10 * u }} />
               <Text style={[lbl, { marginTop: 12 * u }]}>Pace</Text>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 21 * u, color: '#fff', marginTop: 2 * u }}>{pace}</Text>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 21 * u, color: '#ededef', marginTop: 2 * u }}>{pace}</Text>
               <View style={{ width: 74 * u, height: 1, backgroundColor: 'rgba(255,255,255,0.35)', marginTop: 10 * u }} />
               <Text style={[lbl, { marginTop: 12 * u }]}>Time</Text>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 21 * u, color: '#fff', marginTop: 2 * u }}>{time}</Text>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 21 * u, color: '#ededef', marginTop: 2 * u }}>{time}</Text>
             </View>
           )}
         </DraggableCard>
@@ -369,7 +369,7 @@ function ShareCanvas({ design, w, summary, health, primary, known, photoUri, det
         <Text style={{ fontFamily: fonts.semiBold, fontSize: 12.5 * u, letterSpacing: 1.2 * u, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', marginTop: 20 * u }} numberOfLines={1}>
           {summary.title}
         </Text>
-        <Text style={{ fontFamily: fonts.extraBold, fontSize: 46 * u, color: '#fff', letterSpacing: -1 * u, marginTop: 2 * u }}>
+        <Text style={{ fontFamily: fonts.extraBold, fontSize: 46 * u, color: '#ededef', letterSpacing: -1 * u, marginTop: 2 * u }}>
           {primary.value}
           <Text style={{ fontFamily: fonts.semiBold, fontSize: 18 * u, color: 'rgba(255,255,255,0.6)' }}> {primary.unit}</Text>
         </Text>
@@ -394,7 +394,7 @@ function ShareCanvas({ design, w, summary, health, primary, known, photoUri, det
                 borderRadius: 13 * u,
               }}
             >
-              <Text style={{ flex: 1, fontFamily: fonts.semiBold, fontSize: 12.5 * u, color: '#fff' }} numberOfLines={1}>
+              <Text style={{ flex: 1, fontFamily: fonts.semiBold, fontSize: 12.5 * u, color: '#ededef' }} numberOfLines={1}>
                 {r.left}
               </Text>
               <Text style={{ fontFamily: fonts.medium, fontSize: 11.5 * u, color: 'rgba(255,255,255,0.78)' }} numberOfLines={1}>
@@ -462,7 +462,7 @@ function ShareCanvas({ design, w, summary, health, primary, known, photoUri, det
       </View>
       <View>
         <Text style={{ fontFamily: fonts.semiBold, fontSize: 12 * u, letterSpacing: 1.4 * u, color: 'rgba(255,255,255,0.85)', textTransform: 'uppercase' }}>{summary.title}</Text>
-        <Text style={{ fontFamily: fonts.extraBold, fontSize: 84 * u, color: '#fff', letterSpacing: -2.5 * u, marginTop: 2 * u }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ fontFamily: fonts.extraBold, fontSize: 84 * u, color: '#ededef', letterSpacing: -2.5 * u, marginTop: 2 * u }} numberOfLines={1} adjustsFontSizeToFit>
           {primary.value}
           <Text style={{ fontFamily: fonts.semiBold, fontSize: 22 * u }}> {primary.unit}</Text>
         </Text>
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 1.2, color: colors.green, marginTop: 6 },
   title: { fontFamily: fonts.semiBold, fontSize: 28, color: colors.text, marginTop: -6 },
   when: { fontFamily: fonts.regular, fontSize: 13, color: colors.neutral500, marginTop: -10 },
-  heroCard: { backgroundColor: colors.surface, borderRadius: 26, padding: 22, borderLeftWidth: 4 },
+  heroCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 26, padding: 22, borderLeftWidth: 4 },
   heroLbl: { fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 1, color: colors.neutral500 },
   heroVal: { fontFamily: fonts.extraBold, fontSize: 56, color: colors.text, letterSpacing: -1.5, marginTop: 4 },
   heroUnit: { fontFamily: fonts.semiBold, fontSize: 20, color: colors.neutral500 },
@@ -818,10 +818,10 @@ const styles = StyleSheet.create({
   statStripItem: { alignItems: 'center', gap: 6 },
   statStripLbl: { fontFamily: fonts.semiBold, fontSize: 10.5, letterSpacing: 0.8, color: colors.accent200 },
   statStripVal: { fontFamily: fonts.semiBold, fontSize: 24, color: colors.text },
-  volumeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 18 },
+  volumeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 18 },
   volumeLbl: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.neutral500 },
   volumeVal: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
-  exCard: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 8 },
+  exCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 16, gap: 8 },
   exName: { fontFamily: fonts.semiBold, fontSize: 14.5, color: colors.text, marginBottom: 2 },
   exRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exHeadText: { fontFamily: fonts.semiBold, fontSize: 9.5, letterSpacing: 0.6, color: colors.neutral500 },
@@ -832,12 +832,12 @@ const styles = StyleSheet.create({
   splitFill: { height: 10, borderRadius: 5, backgroundColor: RUN_BLUE },
   splitPace: { minWidth: 86, textAlign: 'right', fontFamily: fonts.semiBold, fontSize: 13.5, color: colors.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48.5%', backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 8 },
+  tile: { width: '48.5%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 16, gap: 8 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileLbl: { fontFamily: fonts.semiBold, fontSize: 10, letterSpacing: 0.8, color: colors.neutral500 },
   tileVal: { fontFamily: fonts.semiBold, fontSize: 24, color: colors.text },
   tileUnit: { fontFamily: fonts.medium, fontSize: 12, color: colors.neutral500 },
-  card: { backgroundColor: colors.surface, borderRadius: 22, padding: 18, gap: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 22, padding: 18, gap: 10 },
   cardTitle: { fontFamily: fonts.semiBold, fontSize: 14.5, color: colors.text },
   cardBody: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.neutral500 },
   connectBtn: { alignSelf: 'flex-start', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18, marginTop: 4 },
@@ -851,7 +851,7 @@ const styles = StyleSheet.create({
   ghostBtnText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.neutral500 },
   shareTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
   shareTitle: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  roundBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  roundBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   roundBtnText: { fontSize: 22, lineHeight: 24, color: colors.text, marginTop: -2 },
   designRow: { flexDirection: 'row', gap: 8, marginHorizontal: 20, marginTop: 4 },
   previewArea: { flex: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: 20, marginVertical: 12 },
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   designChipActive: { backgroundColor: colors.text, borderColor: colors.text },
   designChipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.neutral500 },
   designChipTextActive: { color: colors.bg },
-  previewFrame: { borderRadius: 22, overflow: 'hidden', backgroundColor: colors.surface },
+  previewFrame: { borderRadius: 22, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   photoBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.divider, borderRadius: 999, paddingVertical: 13, paddingHorizontal: 18 },
   photoBtnText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
 });

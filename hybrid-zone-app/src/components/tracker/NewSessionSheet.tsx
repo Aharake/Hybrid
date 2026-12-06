@@ -90,11 +90,11 @@ export function NewSessionSheet() {
 
 const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', gap: 6 },
-  toggle: { flex: 1, alignItems: 'center', gap: 4, borderRadius: radius.sm, paddingVertical: 7, backgroundColor: colors.surface },
+  toggle: { flex: 1, alignItems: 'center', gap: 4, borderRadius: radius.sm, paddingVertical: 7, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   toggleActive: { backgroundColor: colors.text },
   toggleLabel: { fontSize: 11, color: colors.neutral500 },
   toggleLabelActive: { color: colors.bg },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 13, paddingHorizontal: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: 13, paddingHorizontal: 16 },
   optionIco: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   optionName: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.text },
   optionSub: { fontSize: 11.5, color: colors.neutral500, marginTop: 2 },

@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 // Decorative route-path visualization (not real GPS data — this app has no
 // location tracking) matching the source: an organic curved trace with a
 // filled start dot and an outlined end dot.
-export function RoutePathSvg({ size, color = '#f5f5f6' }: { size: number; color?: string }) {
+export function RoutePathSvg({ size, color = '#ededef' }: { size: number; color?: string }) {
   return (
     <Svg width={size} height={size * 0.62} viewBox="0 0 160 100" fill="none">
       <Path

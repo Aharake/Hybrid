@@ -54,12 +54,12 @@ export function RunDefaultsPickerSheet() {
 
 const styles = StyleSheet.create({
   kicker: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.neutral500, fontFamily: fonts.regular },
-  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   optionActive: { backgroundColor: 'rgba(8,100,196,0.22)' },
   lbl: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
   sub: { fontSize: 11, color: colors.neutral500, marginTop: 2, fontFamily: fonts.regular },
   chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip: { flexGrow: 1, minWidth: 56, alignItems: 'center', paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.surface },
+  chip: { flexGrow: 1, minWidth: 56, alignItems: 'center', paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   chipActive: { backgroundColor: colors.text },
   chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   chipTextActive: { color: colors.bg },

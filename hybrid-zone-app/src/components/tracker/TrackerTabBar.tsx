@@ -1,60 +1,78 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { colors } from '@/theme/trackerTokens';
-import { TrAccountIcon, TrHomeIcon, TrPlusIcon, TrRunningIcon, TrStrengthIcon } from '@/icons';
-import { useTrackerStore } from '@/store/trackerStore';
+import { colors, fonts } from '@/theme/trackerTokens';
+import { NavFoodIcon, NavHomeIcon, NavRunIcon, NavWorkoutIcon } from '@/icons';
 import { ActiveWorkoutBar } from './ActiveWorkoutBar';
-import type { TabRouteName, TrackerStackParamList } from '@/navigation/trackerTypes';
+import { TAB_ROUTES, type TabRouteName, type TrackerStackParamList } from '@/navigation/trackerTypes';
 
-const ITEMS: { route: TabRouteName; icon: (active: boolean) => React.ReactNode }[] = [
-  { route: 'HomeTab', icon: (a) => <TrHomeIcon color={a ? colors.secondary : colors.neutral500} /> },
-  { route: 'StrengthTab', icon: (a) => <TrStrengthIcon color={a ? colors.secondary : colors.neutral500} /> },
-  { route: 'RunningTab', icon: (a) => <TrRunningIcon color={a ? colors.secondary : colors.neutral500} /> },
-  { route: 'AccountTab', icon: (a) => <TrAccountIcon color={a ? colors.secondary : colors.neutral500} /> },
+type IconC = (p: { size?: number; color?: string }) => React.ReactElement;
+
+const ALL_ITEMS: { route: string; label: string; Icon: IconC }[] = [
+  { route: 'HomeTab', label: 'Home', Icon: NavHomeIcon },
+  { route: 'StrengthTab', label: 'Workout', Icon: NavWorkoutIcon },
+  { route: 'RunningTab', label: 'Run', Icon: NavRunIcon },
+  { route: 'FoodTab', label: 'Food', Icon: NavFoodIcon },
 ];
+// Food shows up as soon as its screen is registered as a tab route.
+const ITEMS = ALL_ITEMS.filter((i) => (TAB_ROUTES as readonly string[]).includes(i.route)) as { route: TabRouteName; label: string; Icon: IconC }[];
 
 interface Props {
-  active: TabRouteName;
+  // The tab this screen belongs to; null for screens outside the tabs (Account).
+  active: TabRouteName | null;
 }
 
-// Icon-only nav pill with the add button in the middle: two tabs on its left,
-// two on its right.
+// Floating nav: the active tab is a light pill with its icon and name, the others
+// are icons only.
 export function TrackerTabBar({ active }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const openAddSession = useTrackerStore((s) => s.openAddSession);
-
-  const renderItem = (item: (typeof ITEMS)[number]) => (
-    <Pressable
-      key={item.route}
-      style={styles.item}
-      onPress={() => {
-        // Tapping the tab you're already on shouldn't rebuild it.
-        if (item.route !== active) navigation.reset({ index: 0, routes: [{ name: item.route }] });
-      }}
-    >
-      {item.icon(item.route === active)}
-    </Pressable>
-  );
 
   return (
     <View style={styles.wrap}>
       <ActiveWorkoutBar />
-      <View style={styles.pill}>
-        {ITEMS.slice(0, 2).map(renderItem)}
-        <Pressable style={styles.fab} onPress={openAddSession}>
-          <TrPlusIcon size={22} color={colors.bg} />
-        </Pressable>
-        {ITEMS.slice(2).map(renderItem)}
+      <View style={styles.bar}>
+        {ITEMS.map(({ route, label, Icon }) => {
+          const on = route === active;
+          return (
+            <Pressable
+              key={route}
+              style={on ? styles.itemOn : styles.item}
+              onPress={() => {
+                // Tapping the tab you're already on shouldn't rebuild it.
+                if (!on) navigation.reset({ index: 0, routes: [{ name: route }] });
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={label}
+            >
+              <Icon size={on ? 20 : 22} color={on ? colors.onLight : colors.muted} />
+              {on && <Text style={styles.label}>{label}</Text>}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, backgroundColor: colors.bg },
-  pill: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 6 },
-  item: { alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 14 },
-  fab: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.secondary, alignItems: 'center', justifyContent: 'center' },
+  wrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, backgroundColor: colors.bg },
+  bar: {
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.raised,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.6,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+  item: { width: 56, height: 48, alignItems: 'center', justifyContent: 'center' },
+  itemOn: { height: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: colors.text, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  label: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.onLight },
 });

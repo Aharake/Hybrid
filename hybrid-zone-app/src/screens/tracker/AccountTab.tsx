@@ -16,6 +16,7 @@ import { MiniActivityCalendar } from '@/components/tracker/MiniActivityCalendar'
 import { MiniRing } from '@/components/tracker/MiniRing';
 import {
   TrBellIcon,
+  TrChevLeftIcon,
   TrChevRightIcon,
   TrDevicesIcon,
   TrDownloadIcon,
@@ -218,16 +219,28 @@ export function AccountTab() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.profileKicker}>Profile</Text>
+        {/* Account opens from the round button on Home, so it has its own way back. */}
+        <View style={styles.topRow}>
+          <Pressable
+            style={styles.backBtn}
+            onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'HomeTab' }] }))}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <TrChevLeftIcon size={16} color={colors.text} />
+          </Pressable>
+          <Text style={styles.topTitle}>Account</Text>
+          <View style={{ width: 44 }} />
+        </View>
 
         <View style={styles.profileCard}>
           <Image source={require('../../../assets/logo-mark.png')} style={styles.logo} resizeMode="contain" />
           <Pressable style={styles.avatarWrap} onPress={changePhoto} disabled={savingPhoto}>
             <View style={styles.avatar}>
-              {user?.image ? <Image source={{ uri: user.image }} style={styles.avatarImg} /> : <Text style={styles.avatarEmoji}>👤</Text>}
+              {user?.image ? <Image source={{ uri: user.image }} style={styles.avatarImg} /> : <Text style={styles.avatarInitial}>{(user?.name || user?.email || 'H').trim().charAt(0).toUpperCase()}</Text>}
               {savingPhoto && (
                 <View style={styles.avatarBusy}>
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color="#ededef" />
                 </View>
               )}
             </View>
@@ -355,7 +368,7 @@ export function AccountTab() {
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
       </ScrollView>
-      <TrackerTabBar active="AccountTab" />
+      <TrackerTabBar active={null} />
       <UnitPickerSheet />
       <RunDefaultsPickerSheet />
       <RestTimerPickerSheet />
@@ -440,39 +453,42 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
   profileKicker: { textAlign: 'center', fontSize: 12.5, fontFamily: fonts.semiBold, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.neutral500, marginBottom: -6 },
-  profileCard: { gap: 14, paddingVertical: 28, paddingHorizontal: 18, borderRadius: radius.lg, backgroundColor: colors.surface },
+  profileCard: { gap: 14, paddingVertical: 28, paddingHorizontal: 18, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   logo: { width: 22, height: 22, alignSelf: 'center', marginBottom: -2 },
   avatarWrap: { alignSelf: 'center' },
   avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.neutral300, alignItems: 'center', justifyContent: 'center', borderWidth: 3.5, borderColor: colors.bg, overflow: 'hidden' },
   avatarImg: { width: '100%', height: '100%' },
   avatarBusy: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   avatarBadge: { position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: colors.surface },
-  avatarEmoji: { fontSize: 32 },
+  avatarInitial: { fontFamily: fonts.semiBold, fontSize: 32, color: colors.text },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   profileHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { fontFamily: fonts.medium, fontSize: 19, color: colors.text },
   since: { fontSize: 12.5, color: colors.neutral500, marginTop: 3, fontFamily: fonts.regular },
   noBadges: { fontSize: 12.5, color: colors.neutral500, textAlign: 'center', paddingHorizontal: 12, fontFamily: fonts.regular },
-  nameInput: { backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 15, color: colors.text, fontFamily: fonts.regular },
+  nameInput: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 15, color: colors.text, fontFamily: fonts.regular },
   nameSave: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 15 },
   nameSaveText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.bg },
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   editBtnText: { fontSize: 11.5, fontFamily: fonts.semiBold, letterSpacing: 0.4, color: colors.text },
   statsRow: { flexDirection: 'row', gap: 8 },
-  acctStat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center' },
+  acctStat: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center' },
   acctStatVal: { fontSize: 22, color: colors.text, fontFamily: fonts.semiBold },
   acctStatUnit: { fontSize: 13, fontFamily: fonts.medium },
   acctStatLbl: { fontSize: 11, color: colors.neutral500, marginTop: 4, fontFamily: fonts.regular },
-  streakRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 13, paddingHorizontal: 15 },
+  streakRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 13, paddingHorizontal: 15 },
   streakLabel: { fontSize: 13, fontFamily: fonts.semiBold, color: colors.text },
   streakValRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   streakVal: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
   link: { fontSize: 12, color: colors.accent200, fontFamily: fonts.regular },
-  badgeRow: { flexDirection: 'row', gap: 14, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 10 },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16 },
+  badgeRow: { flexDirection: 'row', gap: 14, justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 10 },
+  panel: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, padding: 16 },
   tabs: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 999, padding: 3, gap: 2 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
-  tabActive: { backgroundColor: colors.surface },
+  tabActive: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   tabText: { fontSize: 11.5, fontFamily: fonts.semiBold, color: colors.neutral500 },
   tabTextActive: { color: colors.text },
   summaryTotal: { fontFamily: fonts.bold, fontSize: 28, color: colors.text, marginTop: 16 },
@@ -488,7 +504,7 @@ const styles = StyleSheet.create({
   ringCol: { alignItems: 'center', gap: 8 },
   ringLbl: { fontSize: 10.5, fontFamily: fonts.semiBold, color: colors.neutral500, textAlign: 'center' },
   sectionTitle: { fontFamily: fonts.medium, fontSize: 16, color: colors.text, marginBottom: 10 },
-  settingsList: { backgroundColor: colors.surface, borderRadius: radius.md, overflow: 'hidden' },
+  settingsList: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, overflow: 'hidden' },
   settingsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13 },
   settingsRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   settingsLabel: { flex: 1, fontSize: 13.5, color: colors.text, fontFamily: fonts.regular },

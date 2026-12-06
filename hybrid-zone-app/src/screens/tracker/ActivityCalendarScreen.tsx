@@ -56,6 +56,12 @@ interface DayInfo {
 // Every day you trained, at a glance: green when you did a workout, blue when you
 // ran, both colours when you did both. Tap a day to see what you did.
 export function ActivityCalendarScreen() {
+  return <CalendarPanel />;
+}
+
+// The whole calendar (month / year, streaks, the chosen day's list). Home shows it
+// embedded under its Today · Stats · Calendar switch; the stand-alone screen wraps it.
+export function CalendarPanel({ embedded }: { embedded?: boolean }) {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { activities, getActivityRoute, openActivityDetail, unitSystem } = useTrackerStore();
   const [monthOffset, setMonthOffset] = useState(0);
@@ -137,18 +143,13 @@ export function ActivityCalendarScreen() {
     setSelected(todayKey);
   };
 
-  return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.topRow}>
-        <Pressable style={styles.iconBtnRound} onPress={() => navigation.goBack()}>
-          <TrChevLeftIcon size={16} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>Calendar</Text>
-        <Pressable onPress={goToday} hitSlop={8}>
-          <Text style={styles.todayLink}>Today</Text>
-        </Pressable>
-      </View>
-
+  const totalLogged = activities.filter((a) => a.type === 'strength' || a.type === 'running').length;
+  const periodLogged = activities.filter((a) => {
+    if (a.type !== 'strength' && a.type !== 'running') return false;
+    const d = new Date(a.date);
+    return view === 'year' ? d.getFullYear() === yearShown : d.getFullYear() === year && d.getMonth() === month;
+  }).length;
+  const toggleEl = (
       <View style={styles.toggle}>
         {(['month', 'year'] as const).map((v) => (
           <Pressable
@@ -164,7 +165,9 @@ export function ActivityCalendarScreen() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+  );
+  const content = (
+    <>
         <StreakCards current={streaks.current} best={streaks.best} />
         {view === 'year' ? (
           <>
@@ -269,6 +272,41 @@ export function ActivityCalendarScreen() {
         )}
         </>
         )}
+    </>
+  );
+  if (embedded) {
+    return (
+      <View style={{ gap: 14 }}>
+        {toggleEl}
+        <View style={styles.sumRow}>
+          <View style={styles.sumCard}>
+            <Text style={styles.sumNum}>{periodLogged}</Text>
+            <Text style={styles.sumLbl}>{view === 'year' ? 'Workouts this year' : 'Workouts this month'}</Text>
+          </View>
+          <View style={styles.sumCard}>
+            <Text style={styles.sumNum}>{totalLogged}</Text>
+            <Text style={styles.sumLbl}>Total workouts</Text>
+          </View>
+        </View>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.topRow}>
+        <Pressable style={styles.iconBtnRound} onPress={() => navigation.goBack()}>
+          <TrChevLeftIcon size={16} color={colors.text} />
+        </Pressable>
+        <Text style={styles.title}>Calendar</Text>
+        <Pressable onPress={goToday} hitSlop={8}>
+          <Text style={styles.todayLink}>Today</Text>
+        </Pressable>
+      </View>
+
+      {toggleEl}
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {content}
       </ScrollView>
       <TrackerTabBar active="HomeTab" />
     </SafeAreaView>
@@ -278,13 +316,17 @@ export function ActivityCalendarScreen() {
 const CELL = 42;
 
 const styles = StyleSheet.create({
+  sumRow: { flexDirection: 'row', gap: 10 },
+  sumCard: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 14 },
+  sumNum: { fontFamily: fonts.bold, fontSize: 28, letterSpacing: -0.8, color: colors.text },
+  sumLbl: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.muted, marginTop: 2 },
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
   todayLink: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.accent200 },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 130, gap: 14 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 16, paddingHorizontal: 10 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: 16, paddingHorizontal: 10 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, paddingHorizontal: 4 },
   navBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   monthLabel: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
@@ -293,7 +335,7 @@ const styles = StyleSheet.create({
   cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center', height: CELL + 2 },
   dayWrap: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center' },
   cellWrap: { position: 'absolute', width: CELL_SIZE, height: CELL_SIZE },
-  toggle: { flexDirection: 'row', alignSelf: 'center', marginTop: 14, backgroundColor: colors.surface, borderRadius: 999, padding: 3 },
+  toggle: { flexDirection: 'row', alignSelf: 'center', marginTop: 14, backgroundColor: colors.raised, borderRadius: 999, padding: 3 },
   toggleBtn: { paddingVertical: 7, paddingHorizontal: 22, borderRadius: 999 },
   toggleBtnOn: { backgroundColor: '#2a2a2e' },
   toggleText: { fontFamily: fonts.medium, fontSize: 13, color: colors.neutral500 },
@@ -302,7 +344,7 @@ const styles = StyleSheet.create({
   dayRingToday: { borderColor: colors.neutral500 },
   dayRingSelected: { borderColor: colors.text },
   dayNum: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.neutral700 },
-  dayNumOn: { color: '#fff' },
+  dayNumOn: { color: '#ededef' },
   otherDot: { position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.neutral500 },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 22, marginTop: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },

@@ -11,6 +11,7 @@ export async function syncOnboardingAnswers(fields: OnboardingFields): Promise<v
       age: fields.age,
       weightKg: fields.weightKg,
       heightCm: fields.heightCm,
+      sex: fields.sex,
       strengthExp: fields.strengthExp,
       runningExp: fields.includeRunning ? fields.runningExp : null,
       strengthGoal: fields.strengthGoal,

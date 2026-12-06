@@ -28,7 +28,7 @@ export function MetricTile({ icon, label, value, unit, big, bars, variant = 'car
       <Wrap onPress={onPress} style={[styles.strengthCard, sizeStyle]}>
         {toggled && (
           <View style={styles.badge}>
-            <TrCheckIcon size={9} color="#fff" />
+            <TrCheckIcon size={9} color="#ededef" />
           </View>
         )}
         <Text style={styles.strengthVal}>{value}</Text>
@@ -41,7 +41,7 @@ export function MetricTile({ icon, label, value, unit, big, bars, variant = 'car
     <Wrap onPress={onPress} style={[styles.card, sizeStyle]}>
       {toggled && (
         <View style={styles.badge}>
-          <TrCheckIcon size={9} color="#fff" />
+          <TrCheckIcon size={9} color="#ededef" />
         </View>
       )}
       <View style={styles.lblRow}>
@@ -73,14 +73,14 @@ export function MetricTile({ icon, label, value, unit, big, bars, variant = 'car
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 10, gap: 10, position: 'relative' },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 10, gap: 10, position: 'relative' },
   lblRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   lbl: { fontSize: 9.5, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.neutral500, fontFamily: fonts.regular },
   val: { fontSize: 19, color: colors.text, fontFamily: fonts.regular },
   unit: { fontSize: 11, color: colors.neutral500 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 28 },
   bar: { flex: 1, borderRadius: 2, backgroundColor: colors.secondary, minHeight: 2 },
-  strengthCard: { backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 10, position: 'relative' },
+  strengthCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 10, position: 'relative' },
   strengthVal: { fontFamily: fonts.semiBold, fontSize: 19, color: colors.text },
   strengthLbl: { fontSize: 9.5, color: colors.neutral500, marginTop: 4 },
   badge: { position: 'absolute', top: 8, right: 8, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.strength, alignItems: 'center', justifyContent: 'center' },

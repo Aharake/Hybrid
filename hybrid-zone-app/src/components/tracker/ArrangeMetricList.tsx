@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
@@ -10,6 +10,8 @@ export interface ArrangeItem {
   icon?: string;
   label: string;
   value: string;
+  // When the list has an on/off switch (onToggle), whether this row is on.
+  on?: boolean;
 }
 
 const ROW_H = 56;
@@ -24,6 +26,8 @@ interface RowProps {
   dragY: ReturnType<typeof useSharedValue<number>>;
   onGrab: () => void;
   onRelease: (fromIndex: number, toIndex: number) => void;
+  onToggle?: (id: string) => void;
+  renderRight?: (item: ArrangeItem) => React.ReactNode;
 }
 
 function Handle() {
@@ -36,7 +40,7 @@ function Handle() {
   );
 }
 
-function Row({ item, index, total, isActive, dragY, onGrab, onRelease }: RowProps) {
+function Row({ item, index, total, isActive, dragY, onGrab, onRelease, onToggle, renderRight }: RowProps) {
   // Grabbing a row commits nothing on its own — only onEnd below ever reorders
   // the list, synchronously via runOnJS (the same safe pattern used for the
   // onboarding day chips), never from inside an animation's own callback.
@@ -73,12 +77,26 @@ function Row({ item, index, total, isActive, dragY, onGrab, onRelease }: RowProp
   return (
     <Animated.View style={[styles.row, isActive && styles.rowActive, style]}>
       {!!item.icon && <MetricIcon id={item.icon} size={14} color={colors.neutral500} />}
-      <Text style={styles.label} numberOfLines={1}>
+      <Text style={[styles.label, onToggle && item.on === false && styles.labelOff]} numberOfLines={1}>
         {item.label}
       </Text>
-      <Text style={styles.value} numberOfLines={1}>
-        {item.value}
-      </Text>
+      {renderRight ? (
+        renderRight(item)
+      ) : (
+        <Text style={styles.value} numberOfLines={1}>
+          {item.value}
+        </Text>
+      )}
+      {onToggle && (
+        <Switch
+          value={item.on !== false}
+          onValueChange={() => onToggle(item.id)}
+          trackColor={{ false: colors.neutral300, true: colors.green }}
+          thumbColor="#ededef"
+          ios_backgroundColor={colors.neutral300}
+          accessibilityLabel={`${item.label} ${item.on === false ? 'off' : 'on'}`}
+        />
+      )}
       <GestureDetector gesture={gesture}>
         <View hitSlop={10}>
           <Handle />
@@ -92,7 +110,17 @@ function Row({ item, index, total, isActive, dragY, onGrab, onRelease }: RowProp
 // a row, drag it up or down, and the rest of the stack catches up once you
 // let go. `items` is the page's currently-visible tiles in their current
 // order; `onReorder` is called with the new id order whenever a drag changes it.
-export function ArrangeMetricList({ items, onReorder }: { items: ArrangeItem[]; onReorder: (ids: string[]) => void }) {
+export function ArrangeMetricList({
+  items,
+  onReorder,
+  onToggle,
+  renderRight,
+}: {
+  items: ArrangeItem[];
+  onReorder: (ids: string[]) => void;
+  onToggle?: (id: string) => void;
+  renderRight?: (item: ArrangeItem) => React.ReactNode;
+}) {
   const [order, setOrder] = useState(items.map((i) => i.id));
   const [activeId, setActiveId] = useState<string | null>(null);
   const dragY = useSharedValue(0);
@@ -129,7 +157,18 @@ export function ArrangeMetricList({ items, onReorder }: { items: ArrangeItem[]; 
         const item = byId[id];
         if (!item) return null;
         return (
-          <Row key={id} item={item} index={index} total={order.length} isActive={activeId === id} dragY={dragY} onGrab={() => setActiveId(id)} onRelease={handleRelease} />
+          <Row
+            key={id}
+            item={item}
+            index={index}
+            total={order.length}
+            isActive={activeId === id}
+            dragY={dragY}
+            onGrab={() => setActiveId(id)}
+            onRelease={handleRelease}
+            onToggle={onToggle}
+            renderRight={renderRight}
+          />
         );
       })}
     </View>
@@ -149,6 +188,7 @@ const styles = StyleSheet.create({
   },
   rowActive: { backgroundColor: colors.neutral300, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   label: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, color: colors.text },
+  labelOff: { color: colors.neutral500 },
   value: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.neutral500, maxWidth: 90 },
   handle: { gap: 3, paddingVertical: 10, paddingHorizontal: 6 },
   handleBar: { width: 18, height: 2, borderRadius: 1, backgroundColor: colors.neutral500 },

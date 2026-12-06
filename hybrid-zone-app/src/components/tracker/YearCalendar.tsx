@@ -133,10 +133,10 @@ function Stat({ value, label, color }: { value: number; label: string; color?: s
 
 const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center', gap: 2 },
+  stat: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center', gap: 2 },
   statValue: { fontFamily: fonts.semiBold, fontSize: 20, color: colors.text },
   statLabel: { fontFamily: fonts.regular, fontSize: 10.5, color: colors.neutral500 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: 16, paddingHorizontal: CARD_PAD },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, paddingVertical: 16, paddingHorizontal: CARD_PAD },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: COL_GAP, rowGap: 18 },
   monthHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6, paddingRight: 4 },
   monthName: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },

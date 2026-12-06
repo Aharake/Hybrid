@@ -41,7 +41,7 @@ function Row({
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowSub}>{sub}</Text>
       </View>
-      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ false: colors.neutral400, true: colors.green }} thumbColor="#fff" ios_backgroundColor={colors.neutral400} />
+      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ false: colors.neutral400, true: colors.green }} thumbColor="#ededef" ios_backgroundColor={colors.neutral400} />
     </View>
   );
 }
@@ -205,12 +205,12 @@ const styles = StyleSheet.create({
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.neutral600, textAlign: 'center', paddingHorizontal: 12 },
   previewRings: { flexDirection: 'row', gap: 14, marginBottom: 4 },
   rows: { alignSelf: 'stretch', gap: 10, marginTop: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
   rowIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   rowSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.neutral500, marginTop: 2 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 22, marginTop: 14 },
-  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   stepBtnText: { fontSize: 24, lineHeight: 28, color: colors.text },
   stepNum: { fontFamily: fonts.semiBold, fontSize: 44, color: colors.text, letterSpacing: -1, minWidth: 150, textAlign: 'center' },
   stepSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.neutral500 },

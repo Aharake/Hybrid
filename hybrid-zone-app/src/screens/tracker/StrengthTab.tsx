@@ -1,127 +1,239 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarWeekWidget } from '@/components/tracker/CalendarWeekWidget';
-import { MetricTile } from '@/components/tracker/MetricTile';
-import { SessionTimelineCard } from '@/components/tracker/SessionTimelineCard';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { AddSetSheet } from '@/components/tracker/AddSetSheet';
-import { colors, fonts, typography } from '@/theme/trackerTokens';
-import { DAY_FULL_MAP } from '@/engine/calendar';
-import { useTrackerStore, sortedMetrics, SessionKey } from '@/store/trackerStore';
-import { useMetrics } from '@/hooks/useStats';
+import { Sheet } from '@/components/tracker/Sheet';
+import { ChooseProgramSheet, programIcon } from '@/components/tracker/ChooseProgramSheet';
+import { Bar, PageTitleParts, RoundButton, card } from '@/components/tracker/v2';
+import { NavWorkoutIcon, TrChartIcon, TrCheckIcon, TrChevRightIcon, TrHistoryIcon, TrPlayIcon, TrPlusIcon } from '@/icons';
+import { colors, fonts } from '@/theme/trackerTokens';
+import { DAY_FULL_MAP, getTodayShort } from '@/engine/calendar';
+import { buildExerciseHistory } from '@/engine/exerciseHistory';
+import { useTrackerStore, activeSessions, type SessionKey } from '@/store/trackerStore';
+import { useProgramInfo } from '@/hooks/useProgramInfo';
+import { liftTarget } from '@/engine/programEngine';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
+// Workout tab: your program, today's workout (or swap in another day's), and quick
+// ways to start an empty workout or repeat a past one.
 export function StrengthTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { sessions, viewDay, isViewingToday, sets, enabled, order, setOverviewContext, setActiveSessionKey, openProgramEditor } = useTrackerStore();
+  const { sessions, workoutLogs, workout, activeSessionKey, setActiveSessionKey, startWorkout } = useTrackerStore();
+  const program = useProgramInfo();
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const [swapKey, setSwapKey] = useState<SessionKey | null>(null);
 
-  const sessionKeys = Object.keys(sessions) as SessionKey[];
-  const viewDayFull = DAY_FULL_MAP[viewDay];
-  const viewSessionKey = sessionKeys.find((key) => sessions[key].day === viewDayFull) || null;
-  const viewExercises = viewSessionKey ? sessions[viewSessionKey].exercises : [];
-  const doneCount = viewExercises.filter((ex) => (sets[ex.id] || []).some((r) => r.done)).length;
+  const live = activeSessions(sessions);
+  const todayFull = DAY_FULL_MAP[getTodayShort()];
+  const scheduledKey = Object.keys(live).find((k) => live[k].day === todayFull) ?? null;
+  const todayKey = swapKey && live[swapKey] ? swapKey : scheduledKey;
+  const sess = todayKey ? live[todayKey] : null;
+  const groups = sess ? sess.muscleGroups.map((m) => m.name).join(', ') : '';
+  const resuming = workout.active && activeSessionKey === todayKey;
 
-  const metrics = useMetrics();
-  const strengthMetrics = sortedMetrics('strength', order.strength).filter((m) => enabled.strength[m.id]);
-
-  const openSession = (key: SessionKey) => {
-    setActiveSessionKey(key);
+  const start = () => {
+    if (!todayKey) return;
+    if (!resuming) {
+      if (workout.active) {
+        navigation.navigate('SessionOverview');
+        return;
+      }
+      setActiveSessionKey(todayKey);
+      startWorkout();
+    }
     navigation.navigate('SessionOverview');
   };
+  const repsFor = (name: string) => buildExerciseHistory(name, workoutLogs, 1)[0]?.sets[0]?.reps ?? 8;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <CalendarWeekWidget />
+        <PageTitleParts
+          line1="Build"
+          line2={
+            <>
+              your <Text style={{ color: colors.strength }}>strength</Text>
+            </>
+          }
+          right={
+            <RoundButton label="Progress and analytics" onPress={() => navigation.navigate('AnalyticsHub')}>
+              <TrChartIcon size={18} color={colors.text} />
+            </RoundButton>
+          }
+        />
 
-        <View>
-          <View style={styles.rowBetween}>
-            <Text style={typography.sectionTitle}>Overview</Text>
-            <Text
-              style={styles.link}
-              onPress={() => {
-                setOverviewContext('strength');
-                navigation.navigate('ViewAllOverview');
-              }}
-            >
-              View All
-            </Text>
+        {/* Program */}
+        <Pressable style={[card, styles.program]} onPress={() => navigation.navigate('YourProgram')} accessibilityRole="button" accessibilityHint="Opens your program">
+          <View style={styles.programTop}>
+            <View style={[styles.badge, { backgroundColor: program.def ? `${program.def.accent}24` : colors.strengthTint }]}>
+              {program.def ? programIcon(program.def, 20) : <NavWorkoutIcon size={20} color={colors.strength} />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.overline}>Your program</Text>
+              <Text style={styles.programName}>{program.name}</Text>
+            </View>
+            <Pressable style={styles.changeBtn} onPress={() => setChangeOpen(true)} accessibilityRole="button">
+              <Text style={styles.changeText}>Change</Text>
+            </Pressable>
           </View>
-          <View style={styles.statRow}>
-            {strengthMetrics.map((m) => {
-              const r = metrics.strength[m.id];
-              const value = m.id === 'done' ? `${doneCount}/${viewExercises.length}` : `${r.value}${r.unit ? ` ${r.unit}` : ''}`;
-              return <MetricTile key={m.id} variant="strength" label={r.label ?? m.label} value={value} widthPct={31} />;
-            })}
-          </View>
-        </View>
+          <Text style={styles.programMeta}>
+            Week {program.week}
+            {program.weeks ? ` of ${program.weeks}` : ''} · {program.lifts} {program.lifts === 1 ? 'lift' : 'lifts'}
+            {program.runs ? ` + ${program.runs} ${program.runs === 1 ? 'run' : 'runs'}` : ''}
+          </Text>
+          {!!program.weeks && <Bar progress={program.progress} color={program.def?.accent ?? colors.strength} />}
+        </Pressable>
 
-        {!viewSessionKey && (
-          <View style={styles.restBlock}>
-            <Text style={styles.restKicker}>{viewDayFull}</Text>
-            <Text style={styles.restTitle}>Rest Day{isViewingToday() ? ' — No Lifting Today' : ''}</Text>
-            <Text style={styles.restSub}>
-              {isViewingToday() ? "Check Running for today's plan, or preview what's next below." : 'Nothing was scheduled this day.'}
+        {/* Today */}
+        {sess && todayKey ? (
+          <View style={styles.todayCard}>
+            <View style={styles.todayTop}>
+              <View style={styles.todayBadge}>
+                <View style={styles.todayDot} />
+                <Text style={styles.todayBadgeText}>TODAY</Text>
+              </View>
+              <Pressable onPress={() => setSwapOpen(true)} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.swap}>Swap day</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.todayTitle}>{todayKey}</Text>
+            <Text style={styles.todayMeta}>
+              {sess.exercises.length} exercises · {sess.duration} min{groups ? ` · ${groups}` : ''}
             </Text>
+            <View style={{ marginTop: 6 }}>
+              {sess.exercises.slice(0, 2).map((ex, i) => (
+                <View key={ex.id} style={[styles.todayRow, i === 0 && styles.todayDivider]}>
+                  <View style={styles.todayNum}>
+                    <Text style={styles.todayNumText}>{i + 1}</Text>
+                  </View>
+                  <Text style={styles.todayEx} numberOfLines={1}>
+                    {ex.name}
+                  </Text>
+                  <Text style={styles.todaySets}>
+                    {(() => {
+                      const t = liftTarget(program.plan, todayKey, ex.name);
+                      return t ? `${t.sets} × ${t.reps}` : `${ex.sets} × ${repsFor(ex.name)}`;
+                    })()}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Pressable style={styles.todayBtn} onPress={start} accessibilityRole="button">
+              <TrPlayIcon size={14} color={colors.text} />
+              <Text style={styles.todayBtnText}>{resuming ? 'Resume workout' : workout.active ? 'Workout in progress' : 'Start workout'}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={[card, styles.rest]}>
+            <Text style={styles.restTitle}>Rest day</Text>
+            <Text style={styles.restSub}>Nothing scheduled today. Swap in another day's workout, or start an empty one.</Text>
+            {Object.keys(live).length > 0 && (
+              <Pressable onPress={() => setSwapOpen(true)} style={styles.restSwap}>
+                <Text style={styles.restSwapText}>Do another day's workout</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
-        <View>
-          <View style={styles.rowBetween}>
-            <Text style={typography.sectionTitle}>This Week's Program</Text>
-            <View style={{ flexDirection: 'row', gap: 14 }}>
-              <Text style={styles.link} onPress={() => navigation.navigate('Progress')}>
-                Progress
-              </Text>
-              <Text style={styles.link} onPress={() => navigation.navigate('AnalyticsHub')}>
-                Analytics
-              </Text>
-              <Text
-                style={styles.link}
-                onPress={() => {
-                  openProgramEditor();
-                  navigation.navigate('ProgramEditor');
-                }}
-              >
-                Edit
-              </Text>
+        {/* Quick start */}
+        <View style={styles.quickRow}>
+          <Pressable style={[card, styles.quick]} onPress={() => navigation.navigate('CustomWorkout')} accessibilityRole="button">
+            <View style={styles.quickIco}>
+              <TrPlusIcon size={16} color={colors.text} />
             </View>
-          </View>
-          {sessionKeys.map((key, i) => {
-            const sess = sessions[key];
-            const active = key === viewSessionKey;
-            return (
-              <SessionTimelineCard
-                key={key}
-                dayLabel={`${sess.day}${active ? (isViewingToday() ? ' · Today' : ' · Viewing') : ''}`}
-                name={key}
-                meta={`${sess.muscleGroups.map((m) => m.name).join(', ')} · ${sess.exercises.length} exercises`}
-                active={active}
-                isLast={i === sessionKeys.length - 1}
-                showStart={active && isViewingToday()}
-                onPress={() => openSession(key)}
-              />
-            );
-          })}
+            <Text style={styles.quickTitle}>Empty workout</Text>
+            <Text style={styles.quickSub}>Start blank and log as you go</Text>
+          </Pressable>
+          <Pressable style={[card, styles.quick]} onPress={() => navigation.navigate('RepeatWorkout')} accessibilityRole="button">
+            <View style={styles.quickIco}>
+              <TrHistoryIcon size={16} color={colors.text} />
+            </View>
+            <Text style={styles.quickTitle}>Repeat workout</Text>
+            <Text style={styles.quickSub}>Pick one of your past workouts</Text>
+          </Pressable>
         </View>
+
+        <Pressable style={[card, styles.link]} onPress={() => navigation.navigate('Progress')}>
+          <Text style={styles.linkText}>Progress</Text>
+          <TrChevRightIcon size={14} color={colors.faint} />
+        </Pressable>
       </ScrollView>
       <TrackerTabBar active="StrengthTab" />
       <AddSetSheet />
+      <ChooseProgramSheet visible={changeOpen} onClose={() => setChangeOpen(false)} />
+      <Sheet visible={swapOpen} onClose={() => setSwapOpen(false)} title="Swap today's workout" zIndex={60}>
+        <Text style={styles.sheetLead}>Do another session from this week today. Your schedule doesn't change.</Text>
+        {Object.keys(live).map((k) => {
+          const on = k === todayKey;
+          return (
+            <Pressable
+              key={k}
+              style={[card, styles.swapRow, on && { borderColor: colors.text }]}
+              onPress={() => {
+                setSwapKey(k === scheduledKey ? null : k);
+                setSwapOpen(false);
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.swapName}>{k}</Text>
+                <Text style={styles.swapSub}>
+                  {live[k].day} · {live[k].exercises.length} exercises
+                </Text>
+              </View>
+              {on && <TrCheckIcon size={16} color={colors.text} />}
+            </Pressable>
+          );
+        })}
+      </Sheet>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 },
-  link: { fontSize: 12, color: colors.accent200, fontFamily: fonts.regular },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, // wraps: with many tiles on they used to squeeze into one row and overlap
-  restBlock: { backgroundColor: colors.surface, borderRadius: 26, paddingVertical: 16, paddingHorizontal: 18 },
-  restKicker: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.accent200, marginBottom: 3, fontFamily: fonts.regular },
-  restTitle: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  restSub: { fontSize: 12.5, color: colors.neutral500, marginTop: 3, fontFamily: fonts.regular },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 12 },
+  program: { padding: 16, gap: 10, borderRadius: 24 },
+  programTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  badge: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  overline: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.muted },
+  programName: { fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.44, color: colors.text, marginTop: 1 },
+  programMeta: { fontFamily: fonts.medium, fontSize: 13, color: colors.subtle },
+  changeBtn: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
+  changeText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  todayCard: { backgroundColor: colors.todayCard, borderRadius: 26, padding: 18, gap: 4 },
+  todayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  todayBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.todayDivider, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
+  todayDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.strength },
+  todayBadgeText: { fontFamily: fonts.bold, fontSize: 10.5, letterSpacing: 1.3, color: colors.onLight },
+  swap: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.ghost },
+  todayTitle: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.8, color: colors.onLight, marginTop: 8 },
+  todayMeta: { fontFamily: fonts.medium, fontSize: 13, color: colors.subtle },
+  todayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  todayDivider: { borderBottomWidth: 1, borderBottomColor: colors.todayDivider },
+  todayNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.todayNum, alignItems: 'center', justifyContent: 'center' },
+  todayNumText: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.ghost },
+  todayEx: { flex: 1, fontFamily: fonts.semiBold, fontSize: 15, color: colors.onLight },
+  todaySets: { fontFamily: fonts.medium, fontSize: 14, color: colors.subtle },
+  todayBtn: { marginTop: 10, height: 52, borderRadius: 26, backgroundColor: colors.onLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  todayBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  rest: { padding: 18, gap: 6, borderRadius: 26 },
+  restTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.text },
+  restSub: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 19, color: colors.subtle },
+  restSwap: { alignSelf: 'flex-start', marginTop: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.raised, justifyContent: 'center' },
+  restSwapText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  quickRow: { flexDirection: 'row', gap: 10 },
+  quick: { flex: 1, padding: 14, gap: 4 },
+  quickIco: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  quickTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  quickSub: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.subtle },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 18 },
+  linkText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  sheetLead: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: -8 },
+  swapRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 18 },
+  swapName: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  swapSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 2 },
 });

@@ -139,6 +139,6 @@ export function RunRouteMap({ route, live, style, previewCenter }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  empty: { backgroundColor: colors.surface },
+  empty: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   fallback: { alignItems: 'center', justifyContent: 'center', flex: 1 },
 });

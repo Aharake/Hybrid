@@ -36,7 +36,7 @@ export function ActiveWorkoutBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16, marginBottom: 8 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16, marginBottom: 8 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.green },
   name: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
   sub: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.neutral500, marginTop: 1 },

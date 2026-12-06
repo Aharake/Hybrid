@@ -8,6 +8,22 @@ export interface AppSettings {
   distanceGoal?: number;
   metricOrder?: Record<string, string[]>;
   weeklyGoal?: { onboarded: boolean; includeRun: boolean; includeSteps: boolean; stepGoal: number };
+  nutrition?: NutritionTarget;
+  statsLayout?: { id: string; size: 'S' | 'M' | 'L' }[];
+  program?: { id: string; startedAt: number; builtWeek?: number };
+}
+
+export type NutritionGoal = 'maintain' | 'cut' | 'bulk' | 'dirty_bulk';
+
+export interface NutritionTarget {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  goal: NutritionGoal;
+  activity: number; // multiplier on base metabolism, e.g. 1.45
+  custom?: boolean; // the person adjusted the estimate by hand
+  waterMl?: number;
 }
 
 export interface PreferencesPayload {

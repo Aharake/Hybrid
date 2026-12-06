@@ -1,0 +1,405 @@
+import SwiftUI
+import WidgetKit
+
+// MARK: - Shared data (written by the app: src/engine/widgetSync.ts)
+
+let appGroup = "group.com.aleveatelier.hyvo"
+
+struct DayMark: Codable { let d: String; let l: Int; let r: Int }
+struct WeekBar: Codable { let l: Double; let r: Double }
+struct MonthData: Codable { let name: String; let days: Int; let lead: Int; let marks: [Int]; let today: Int }
+struct FoodData: Codable {
+  let hasTarget: Bool
+  let target: Double
+  let eaten: Double
+  let p: Double; let pt: Double
+  let c: Double; let ct: Double
+  let f: Double; let ft: Double
+  let water: Double; let waterGoal: Double
+}
+struct WeekData: Codable {
+  let done: Int; let planned: Int; let lifts: Int; let runs: Int
+  let tonnes: Double; let km: Double
+  let bars: [WeekBar]
+  let steps: Int?; let sleepMin: Int?; let rhr: Int?; let burned: Int?
+}
+struct HyvoData: Codable {
+  let v: Int
+  let last7: [DayMark]
+  let active7: Int; let lifts7: Int; let runs7: Int
+  let month: MonthData
+  let food: FoodData
+  let week: WeekData
+}
+
+func loadData() -> HyvoData? {
+  guard let raw = UserDefaults(suiteName: appGroup)?.string(forKey: "hyvo"), let json = raw.data(using: .utf8) else { return nil }
+  return try? JSONDecoder().decode(HyvoData.self, from: json)
+}
+
+// MARK: - Palette
+
+extension Color {
+  init(hex: UInt32, opacity: Double = 1) {
+    self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255, opacity: opacity)
+  }
+}
+enum H {
+  static let bg = Color(hex: 0x141416)
+  static let text = Color(hex: 0xEDEDEF)
+  static let muted = Color(hex: 0x8E8E93)
+  static let subtle = Color(hex: 0x6E6E73)
+  static let line = Color(hex: 0x2A2A2E)
+  static let empty = Color(hex: 0x1C1C1F)
+  static let strength = Color(hex: 0x22C55E)
+  static let run = Color(hex: 0x3B82F6)
+  static let protein = Color(hex: 0xE07A6E)
+  static let carbs = Color(hex: 0xD9A066)
+  static let fat = Color(hex: 0x9AA8C7)
+  static let water = Color(hex: 0x38BDF8)
+}
+
+// MARK: - Timeline
+
+struct Entry: TimelineEntry {
+  let date: Date
+  let data: HyvoData?
+}
+
+struct Provider: TimelineProvider {
+  func placeholder(in context: Context) -> Entry { Entry(date: Date(), data: nil) }
+  func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: Date(), data: loadData())) }
+  func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+    let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date().addingTimeInterval(1800)
+    completion(Timeline(entries: [Entry(date: Date(), data: loadData())], policy: .after(next)))
+  }
+}
+
+// MARK: - Pieces
+
+struct Overline: View {
+  let text: String
+  var body: some View {
+    Text(text.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.2).foregroundColor(H.muted)
+  }
+}
+
+struct RingView: View {
+  let progress: Double
+  let color: Color
+  let lineWidth: CGFloat
+  var body: some View {
+    ZStack {
+      Circle().stroke(H.line, lineWidth: lineWidth)
+      Circle()
+        .trim(from: 0, to: CGFloat(min(max(progress, 0), 1)))
+        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+    }
+  }
+}
+
+struct MacroBar: View {
+  let label: String
+  let value: Double
+  let target: Double
+  let color: Color
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      HStack {
+        Text(label).font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
+        Spacer()
+        Text("\(Int(value))/\(Int(target))g").font(.system(size: 11, weight: .semibold)).foregroundColor(H.text)
+      }
+      GeometryReader { geo in
+        ZStack(alignment: .leading) {
+          Capsule().fill(H.line)
+          Capsule().fill(color).frame(width: geo.size.width * CGFloat(target > 0 ? min(value / target, 1) : 0))
+        }
+      }
+      .frame(height: 4)
+    }
+  }
+}
+
+struct EmptyState: View {
+  var body: some View {
+    VStack(spacing: 4) {
+      Text("Hyvo").font(.system(size: 15, weight: .bold)).foregroundColor(H.text)
+      Text("Open the app to load your data").font(.system(size: 11)).foregroundColor(H.muted).multilineTextAlignment(.center)
+    }
+  }
+}
+
+func fmt(_ n: Double) -> String {
+  let f = NumberFormatter()
+  f.numberStyle = .decimal
+  f.maximumFractionDigits = 0
+  return f.string(from: NSNumber(value: n)) ?? "\(Int(n))"
+}
+
+// MARK: - Last 7 days (medium)
+
+struct Last7View: View {
+  let data: HyvoData?
+  var body: some View {
+    if let d = data {
+      VStack(alignment: .leading, spacing: 10) {
+        Overline(text: "Last 7 days")
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text("\(d.active7)").font(.system(size: 34, weight: .bold)).foregroundColor(H.text)
+          Text("/7 days active").font(.system(size: 13, weight: .medium)).foregroundColor(H.muted)
+          Spacer()
+          Text("\(d.lifts7) lifts · \(d.runs7) runs").font(.system(size: 12, weight: .medium)).foregroundColor(H.muted)
+        }
+        HStack(spacing: 6) {
+          ForEach(Array(d.last7.enumerated()), id: \.offset) { _, day in
+            VStack(spacing: 4) {
+              RoundedRectangle(cornerRadius: 7)
+                .fill(day.l > 0 && day.r > 0 ? AnyShapeStyle(LinearGradient(colors: [H.strength, H.run], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(day.l > 0 ? H.strength : day.r > 0 ? H.run : H.empty))
+                .frame(height: 30)
+              Text(day.d).font(.system(size: 10, weight: .semibold)).foregroundColor(H.subtle)
+            }
+          }
+        }
+      }
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+// MARK: - Month (small)
+
+struct MonthView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let m = data?.month {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(m.name).font(.system(size: 13, weight: .semibold)).foregroundColor(H.text)
+          Spacer()
+          Text("\(m.marks.filter { $0 > 0 }.count)").font(.system(size: 13, weight: .bold)).foregroundColor(H.strength)
+        }
+        let cells = Array(repeating: -1, count: m.lead) + m.marks
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
+        LazyVGrid(columns: columns, spacing: 3) {
+          ForEach(Array(cells.enumerated()), id: \.offset) { i, v in
+            RoundedRectangle(cornerRadius: 3)
+              .fill(v < 0 ? Color.clear : v == 1 ? H.strength : v == 2 ? H.run : v == 3 ? H.strength : H.empty)
+              .overlay(
+                RoundedRectangle(cornerRadius: 3).stroke(i - m.lead + 1 == m.today ? H.text : Color.clear, lineWidth: 1)
+              )
+              .frame(height: 12)
+          }
+        }
+      }
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+// MARK: - Food (small + medium)
+
+struct FoodSmallView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let f = data?.food {
+      let left = f.target - f.eaten
+      VStack(alignment: .leading, spacing: 8) {
+        Overline(text: "Calories")
+        ZStack {
+          RingView(progress: f.hasTarget ? f.eaten / max(f.target, 1) : 0, color: H.text, lineWidth: 8)
+          VStack(spacing: 0) {
+            Text(fmt(f.hasTarget ? abs(left) : f.eaten)).font(.system(size: 20, weight: .bold)).foregroundColor(H.text)
+            Text(f.hasTarget ? (left >= 0 ? "kcal left" : "kcal over") : "kcal eaten").font(.system(size: 10, weight: .medium)).foregroundColor(H.muted)
+          }
+        }
+        .frame(maxWidth: .infinity)
+      }
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+struct FoodMediumView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let f = data?.food {
+      let left = f.target - f.eaten
+      HStack(spacing: 16) {
+        ZStack {
+          RingView(progress: f.hasTarget ? f.eaten / max(f.target, 1) : 0, color: H.text, lineWidth: 9)
+          VStack(spacing: 0) {
+            Text(fmt(f.hasTarget ? abs(left) : f.eaten)).font(.system(size: 22, weight: .bold)).foregroundColor(H.text)
+            Text(f.hasTarget ? (left >= 0 ? "kcal left" : "kcal over") : "kcal eaten").font(.system(size: 10, weight: .medium)).foregroundColor(H.muted)
+          }
+        }
+        .frame(width: 104, height: 104)
+        VStack(spacing: 7) {
+          MacroBar(label: "Protein", value: f.p, target: f.pt, color: H.protein)
+          MacroBar(label: "Carbs", value: f.c, target: f.ct, color: H.carbs)
+          MacroBar(label: "Fat", value: f.f, target: f.ft, color: H.fat)
+          HStack {
+            Text("Water").font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
+            Spacer()
+            Text(String(format: "%.1f / %.1f L", f.water / 1000, f.waterGoal / 1000)).font(.system(size: 11, weight: .semibold)).foregroundColor(H.water)
+          }
+        }
+      }
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+// MARK: - Stats (small + medium)
+
+struct StatsSmallView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let w = data?.week {
+      VStack(alignment: .leading, spacing: 6) {
+        Overline(text: "This week")
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+          Text("\(w.done)").font(.system(size: 34, weight: .bold)).foregroundColor(H.text)
+          Text("/\(w.planned)").font(.system(size: 15, weight: .semibold)).foregroundColor(H.muted)
+        }
+        Text(w.planned > w.done ? "sessions · \(w.planned - w.done) to go" : "sessions · week done").font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
+        Spacer(minLength: 0)
+        HStack(spacing: 10) {
+          Label("\(w.lifts) lifts", systemImage: "circle.fill").font(.system(size: 11, weight: .semibold)).foregroundColor(H.strength)
+          Label("\(w.runs) run\(w.runs == 1 ? "" : "s")", systemImage: "circle.fill").font(.system(size: 11, weight: .semibold)).foregroundColor(H.run)
+        }
+        .labelStyle(.titleOnly)
+      }
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+struct StatsMediumView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let w = data?.week {
+      let maxBar = max(1.0, w.bars.map { $0.l + $0.r }.max() ?? 1)
+      HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 6) {
+          Overline(text: "Training · this week")
+          HStack(spacing: 12) {
+            Text(String(format: "%.1f t", w.tonnes)).font(.system(size: 20, weight: .bold)).foregroundColor(H.strength)
+            Text(String(format: "%.1f km", w.km)).font(.system(size: 20, weight: .bold)).foregroundColor(H.run)
+          }
+          HStack(alignment: .bottom, spacing: 5) {
+            ForEach(Array(w.bars.enumerated()), id: \.offset) { _, b in
+              VStack(spacing: 2) {
+                RoundedRectangle(cornerRadius: 2).fill(H.run).frame(height: CGFloat(b.r / maxBar) * 44)
+                RoundedRectangle(cornerRadius: 2).fill(H.strength).frame(height: CGFloat(b.l / maxBar) * 44)
+              }
+              .frame(maxWidth: .infinity, maxHeight: 48, alignment: .bottom)
+            }
+          }
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          stat("Steps", w.steps.map { fmt(Double($0)) } ?? "—")
+          stat("Sleep", w.sleepMin.map { "\($0 / 60)h \($0 % 60)m" } ?? "—")
+          stat("Rest HR", w.rhr.map { "\($0) bpm" } ?? "—")
+          stat("Burned", w.burned.map { "\(fmt(Double($0))) kcal" } ?? "—")
+        }
+        .frame(width: 110)
+      }
+    } else {
+      EmptyState()
+    }
+  }
+
+  func stat(_ label: String, _ value: String) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(label).font(.system(size: 10, weight: .medium)).foregroundColor(H.muted)
+      Text(value).font(.system(size: 13, weight: .semibold)).foregroundColor(H.text)
+    }
+  }
+}
+
+// MARK: - Widgets
+
+struct Last7Widget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoLast7", provider: Provider()) { e in
+      Last7View(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Last 7 days")
+    .description("Days you trained this past week.")
+    .supportedFamilies([.systemMedium])
+  }
+}
+
+struct MonthWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoMonth", provider: Provider()) { e in
+      MonthView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Month")
+    .description("This month's workouts and runs.")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct FoodSmallWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoFoodSmall", provider: Provider()) { e in
+      FoodSmallView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Calories left")
+    .description("Calories left today.")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct FoodMediumWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoFoodMedium", provider: Provider()) { e in
+      FoodMediumView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Food today")
+    .description("Calories, macros and water today.")
+    .supportedFamilies([.systemMedium])
+  }
+}
+
+struct StatsSmallWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoStatsSmall", provider: Provider()) { e in
+      StatsSmallView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("This week")
+    .description("Sessions done this week.")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct StatsMediumWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoStatsMedium", provider: Provider()) { e in
+      StatsMediumView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Stats")
+    .description("Training volume and health this week.")
+    .supportedFamilies([.systemMedium])
+  }
+}
+
+@main
+struct HyvoWidgetBundle: WidgetBundle {
+  var body: some Widget {
+    Last7Widget()
+    MonthWidget()
+    FoodSmallWidget()
+    FoodMediumWidget()
+    StatsSmallWidget()
+    StatsMediumWidget()
+  }
+}

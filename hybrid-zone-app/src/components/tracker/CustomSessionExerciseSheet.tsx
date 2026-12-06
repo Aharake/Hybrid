@@ -76,9 +76,9 @@ export function CustomSessionExerciseSheet() {
 }
 
 const styles = StyleSheet.create({
-  search: { width: '100%', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: colors.text, fontFamily: fonts.regular },
+  search: { width: '100%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: colors.text, fontFamily: fonts.regular },
   customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(34,197,94,0.14)', borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   customRowText: { fontSize: 14.5, color: colors.strength, fontFamily: fonts.medium },
-  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   optionText: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -105,7 +105,7 @@ function MetricRow({ label, value, unit, step, min, max, onChange }: MetricRowPr
 
 export function BiometricsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<OnboardingStackParamList, 'Biometrics'>>();
-  const { age, weightKg, heightCm, setField } = useOnboardingStore();
+  const { age, weightKg, heightCm, sex, setField } = useOnboardingStore();
 
   const metrics: MetricRowProps[] = [
     { label: 'Age', value: age, unit: 'years', step: 1, min: 13, max: 90, onChange: (v) => setField('age', v) },
@@ -116,7 +116,27 @@ export function BiometricsScreen() {
   return (
     <OnboardingScreen progress={14} footer={<PrimaryButton label="Continue" onPress={() => navigation.navigate('StrengthGoal')} />}>
       <Text style={[typography.title, { color: colors.text, marginBottom: 10 }]}>A few basics about you</Text>
-      <Text style={[typography.subtitle, { marginBottom: 24 }]}>Drag each slider to set your age, height, and weight.</Text>
+      <Text style={[typography.subtitle, { marginBottom: 24 }]}>Used to estimate your daily calories. Drag each slider to set your age, height, and weight.</Text>
+
+      <View style={styles.row}>
+        <Text style={[styles.rowLabel, { marginBottom: 12 }]}>Sex</Text>
+        <View style={styles.sexRow}>
+          {(['male', 'female'] as const).map((v) => {
+            const on = sex === v;
+            return (
+              <Pressable
+                key={v}
+                style={[styles.sexChip, on && styles.sexChipOn]}
+                onPress={() => setField('sex', v)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+              >
+                <Text style={[styles.sexText, on && styles.sexTextOn]}>{v === 'male' ? 'Male' : 'Female'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
       {metrics.map((m) => (
         <MetricRow key={m.label} {...m} />
@@ -127,6 +147,11 @@ export function BiometricsScreen() {
 
 const styles = StyleSheet.create({
   row: { marginBottom: 30 },
+  sexRow: { flexDirection: 'row', gap: 10 },
+  sexChip: { flex: 1, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.track, alignItems: 'center', justifyContent: 'center' },
+  sexChipOn: { backgroundColor: colors.text, borderColor: colors.text },
+  sexText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
+  sexTextOn: { color: '#000' },
   rowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 14 },
   rowLabel: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
   rowValue: { fontFamily: fonts.extraBold, fontSize: 28, color: colors.text, letterSpacing: -0.5 },

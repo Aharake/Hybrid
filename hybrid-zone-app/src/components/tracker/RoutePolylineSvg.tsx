@@ -16,7 +16,7 @@ interface Props {
 // Card's small glyph, captured via view-shot). Falls back to the old
 // decorative curve for activities with no captured route (pre-GPS mock
 // data, or an activity logged without location access).
-export function RoutePolylineSvg({ route, size, color = '#f5f5f6', strokeWidth }: Props) {
+export function RoutePolylineSvg({ route, size, color = '#ededef', strokeWidth }: Props) {
   // Thin lines look flimsy once a route is drawn large, so the weight grows with the size.
   const width = strokeWidth ?? Math.max(3, size * 0.03);
   if (route.length < 2) return <RoutePathSvg size={size} color={color} />;

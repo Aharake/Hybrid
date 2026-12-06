@@ -11,6 +11,7 @@ export interface ProgramSessionPayload {
   key: string;
   day: string;
   duration: number;
+  paused?: boolean;
   exercises: ProgramExercisePayload[];
 }
 

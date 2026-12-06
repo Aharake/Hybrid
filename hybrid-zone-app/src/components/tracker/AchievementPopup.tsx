@@ -103,7 +103,7 @@ function PopupCard({ item, remaining, onClose }: { item: Popup; remaining: numbe
 
 const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.78)', alignItems: 'center', justifyContent: 'center', padding: 28, zIndex: 90 },
-  card: { width: '100%', maxWidth: 340, backgroundColor: colors.surface, borderRadius: 30, paddingVertical: 28, paddingHorizontal: 24, alignItems: 'center', gap: 6 },
+  card: { width: '100%', maxWidth: 340, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 30, paddingVertical: 28, paddingHorizontal: 24, alignItems: 'center', gap: 6 },
   kicker: { fontFamily: fonts.semiBold, fontSize: 11.5, letterSpacing: 1.6, color: colors.green },
   badgeWrap: { marginVertical: 18 },
   group: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.neutral500 },

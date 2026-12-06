@@ -28,6 +28,16 @@ import { TrackerOverlays } from '@/components/tracker/TrackerOverlays';
 import { StrengthDetailScreen } from '@/screens/tracker/StrengthDetailScreen';
 import { OtherActivityDetailScreen } from '@/screens/tracker/OtherActivityDetailScreen';
 import { LogActivityFormScreen } from '@/screens/tracker/LogActivityFormScreen';
+import { FoodTab } from '@/screens/tracker/FoodTab';
+import { CalorieTargetScreen } from '@/screens/tracker/CalorieTargetScreen';
+import { AddFoodScreen } from '@/screens/tracker/AddFoodScreen';
+import { FoodItemScreen } from '@/screens/tracker/FoodItemScreen';
+import { FoodCalendarScreen } from '@/screens/tracker/FoodCalendarScreen';
+import { BarcodeScanScreen } from '@/screens/tracker/BarcodeScanScreen';
+import { StatsEditScreen } from '@/screens/tracker/StatsEditScreen';
+import { BlockDetailScreen } from '@/screens/tracker/BlockDetailScreen';
+import { YourProgramScreen } from '@/screens/tracker/YourProgramScreen';
+import { RepeatWorkoutScreen } from '@/screens/tracker/RepeatWorkoutScreen';
 
 const Stack = createNativeStackNavigator<TrackerStackParamList>();
 
@@ -54,7 +64,7 @@ export function TrackerNavigator() {
       <Stack.Screen name="ViewAllOverview" component={ViewAllOverview} />
       <Stack.Screen name="AllActivities" component={AllActivities} />
       <Stack.Screen name="ActivityCalendar" component={ActivityCalendarScreen} />
-      <Stack.Screen name="AccountTab" component={AccountTab} options={TAB_ROOT_OPTIONS} />
+      <Stack.Screen name="AccountTab" component={AccountTab} />
       <Stack.Screen name="CustomWorkout" component={CustomWorkoutScreen} />
       <Stack.Screen name="ProgramEditor" component={ProgramEditorScreen} />
       <Stack.Screen name="AnalyticsHub" component={AnalyticsHubScreen} />
@@ -69,6 +79,16 @@ export function TrackerNavigator() {
       <Stack.Screen name="StrengthDetail" component={StrengthDetailScreen} />
       <Stack.Screen name="OtherActivityDetail" component={OtherActivityDetailScreen} />
       <Stack.Screen name="LogActivityForm" component={LogActivityFormScreen} />
+      <Stack.Screen name="FoodTab" component={FoodTab} options={TAB_ROOT_OPTIONS} />
+      <Stack.Screen name="CalorieTarget" component={CalorieTargetScreen} />
+      <Stack.Screen name="AddFood" component={AddFoodScreen} />
+      <Stack.Screen name="FoodItem" component={FoodItemScreen} />
+      <Stack.Screen name="FoodCalendar" component={FoodCalendarScreen} />
+      <Stack.Screen name="BarcodeScan" component={BarcodeScanScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="StatsEdit" component={StatsEditScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="BlockDetail" component={BlockDetailScreen} />
+      <Stack.Screen name="YourProgram" component={YourProgramScreen} />
+      <Stack.Screen name="RepeatWorkout" component={RepeatWorkoutScreen} />
     </Stack.Navigator>
     <TrackerOverlays />
     </View>

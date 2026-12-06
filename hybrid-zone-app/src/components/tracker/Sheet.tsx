@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
   sheetTall: { height: '80%' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   title: { fontFamily: fonts.medium, fontSize: 18, color: colors.text },
-  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   content: { gap: 16, paddingBottom: 8 },
 });

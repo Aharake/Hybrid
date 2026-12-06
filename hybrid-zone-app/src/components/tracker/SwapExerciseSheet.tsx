@@ -108,10 +108,10 @@ const styles = StyleSheet.create({
   kicker: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.accent200, marginBottom: 4, fontFamily: fonts.regular },
   title: { fontFamily: fonts.medium, fontSize: 17, color: colors.text },
   sub: { fontSize: 12, color: colors.neutral500, fontFamily: fonts.regular },
-  search: { width: '100%', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: colors.text, fontFamily: fonts.regular },
+  search: { width: '100%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: colors.text, fontFamily: fonts.regular },
   customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(34,197,94,0.14)', borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   customRowText: { fontSize: 14.5, color: colors.strength, fontFamily: fonts.medium },
-  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
   optionText: { fontSize: 14.5, color: colors.text, fontFamily: fonts.medium },
   empty: { fontSize: 12.5, color: colors.neutral500, textAlign: 'center', paddingVertical: 16, fontFamily: fonts.regular },
 });

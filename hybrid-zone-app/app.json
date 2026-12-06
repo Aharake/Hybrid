@@ -2,7 +2,7 @@
   "expo": {
     "name": "Hyvo",
     "slug": "hybrid-zone",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#000000",
@@ -11,8 +11,12 @@
       "supportsTablet": false,
       "backgroundColor": "#000000",
       "bundleIdentifier": "com.aleveatelier.hyvo",
+      "appleTeamId": "ZP22P6JZK9",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.aleveatelier.hyvo"]
       }
     },
     "android": {
@@ -48,7 +52,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Hyvo needs access to your photos so you can set a profile picture and add a background to your run share card.",
-          "cameraPermission": "Hyvo uses your camera so you can take a profile picture.",
+          "cameraPermission": "Hyvo uses your camera to take a profile picture and to scan barcodes on food packaging.",
           "microphonePermission": false
         }
       ],
@@ -97,7 +101,18 @@
           "background": false
         }
       ],
-      "react-native-health-connect"
+      "react-native-health-connect",
+      "expo-live-activity",
+      "@bacons/apple-targets",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Hyvo uses your camera to take a profile picture and to scan barcodes on food packaging.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ]
     ],
     "extra": {
       "eas": {
