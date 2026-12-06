@@ -11,11 +11,19 @@ const APP_GROUP = 'group.com.aleveatelier.hyvo';
 const DAY = 86_400_000;
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-type Storage = { set: (k: string, v: string) => void };
+type Storage = { set: (k: string, v: string) => void; get: (k: string) => string | null | undefined };
 type StorageClass = { new (group: string): Storage; reloadWidget: (name?: string) => void };
+
+// What the last attempt to feed the widgets did — shown on the About screen so a problem is visible.
+let status = 'not started';
+export function widgetStatus(): string {
+  return status;
+}
 
 function extensionStorage(): StorageClass | null {
   if (Platform.OS !== 'ios') return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (!(globalThis as any).expo?.modules?.ExtensionStorage) status = 'the widget module is not in this build';
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('@bacons/apple-targets').ExtensionStorage as StorageClass;
@@ -103,15 +111,25 @@ let last = '';
 function writeNow(): void {
   timer = null;
   const Storage = extensionStorage();
-  if (!Storage || !useTrackerStore.getState().accountLoaded) return;
+  if (!Storage) return;
+  if (!useTrackerStore.getState().accountLoaded) {
+    if (!status.startsWith('the widget module')) status = 'waiting for your account to load';
+    return;
+  }
   try {
-    const json = JSON.stringify(snapshot());
+    // A stray NaN would turn into null and could blank every widget.
+    const json = JSON.stringify(snapshot(), (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? 0 : v));
     if (json === last) return;
     last = json;
-    new Storage(APP_GROUP).set('hyvo', json);
+    const store = new Storage(APP_GROUP);
+    store.set('hyvo', json);
     Storage.reloadWidget();
-  } catch {
+    const back = store.get('hyvo');
+    status = back ? `saved at ${new Date().toLocaleTimeString('en-GB')}` : status.startsWith('the widget module') ? status : 'saved, but it cannot be read back (app group)';
+  } catch (e) {
     // widgets are a nice-to-have — never let them break the app
+    status = `error: ${e instanceof Error ? e.message : String(e)}`;
+    last = '';
   }
 }
 

@@ -5,10 +5,24 @@ import WidgetKit
 
 let appGroup = "group.com.aleveatelier.hyvo"
 
-struct DayMark: Codable { let d: String; let l: Int; let r: Int }
-struct WeekBar: Codable { let l: Double; let r: Double }
-struct MonthData: Codable { let name: String; let days: Int; let lead: Int; let marks: [Int]; let today: Int }
-struct FoodData: Codable {
+// The app writes one JSON string. It is read by hand (not Codable) so one odd value can
+// never blank every widget.
+func nDbl(_ v: Any?) -> Double {
+  let d = (v as? NSNumber)?.doubleValue ?? 0
+  return d.isFinite ? d : 0
+}
+func nInt(_ v: Any?) -> Int { Int(nDbl(v)) }
+func nOpt(_ v: Any?) -> Int? {
+  guard let n = v as? NSNumber, n.doubleValue.isFinite else { return nil }
+  return Int(n.doubleValue)
+}
+func dict(_ v: Any?) -> [String: Any] { v as? [String: Any] ?? [:] }
+func list(_ v: Any?) -> [[String: Any]] { v as? [[String: Any]] ?? [] }
+
+struct DayMark { let d: String; let l: Int; let r: Int }
+struct WeekBar { let l: Double; let r: Double }
+struct MonthData { let name: String; let days: Int; let lead: Int; let marks: [Int]; let today: Int }
+struct FoodData {
   let hasTarget: Bool
   let target: Double
   let eaten: Double
@@ -17,24 +31,50 @@ struct FoodData: Codable {
   let f: Double; let ft: Double
   let water: Double; let waterGoal: Double
 }
-struct WeekData: Codable {
+struct WeekData {
   let done: Int; let planned: Int; let lifts: Int; let runs: Int
   let tonnes: Double; let km: Double
   let bars: [WeekBar]
   let steps: Int?; let sleepMin: Int?; let rhr: Int?; let burned: Int?
 }
-struct HyvoData: Codable {
-  let v: Int
+struct HyvoData {
   let last7: [DayMark]
   let active7: Int; let lifts7: Int; let runs7: Int
   let month: MonthData
   let food: FoodData
   let week: WeekData
+
+  init(_ j: [String: Any]) {
+    last7 = list(j["last7"]).map { DayMark(d: ($0["d"] as? String) ?? "", l: nInt($0["l"]), r: nInt($0["r"])) }
+    active7 = nInt(j["active7"]); lifts7 = nInt(j["lifts7"]); runs7 = nInt(j["runs7"])
+    let m = dict(j["month"])
+    month = MonthData(name: (m["name"] as? String) ?? "", days: nInt(m["days"]), lead: nInt(m["lead"]), marks: ((m["marks"] as? [Any]) ?? []).map { nInt($0) }, today: nInt(m["today"]))
+    let f = dict(j["food"])
+    food = FoodData(hasTarget: (f["hasTarget"] as? Bool) ?? false, target: nDbl(f["target"]), eaten: nDbl(f["eaten"]), p: nDbl(f["p"]), pt: nDbl(f["pt"]), c: nDbl(f["c"]), ct: nDbl(f["ct"]), f: nDbl(f["f"]), ft: nDbl(f["ft"]), water: nDbl(f["water"]), waterGoal: nDbl(f["waterGoal"]))
+    let w = dict(j["week"])
+    week = WeekData(done: nInt(w["done"]), planned: nInt(w["planned"]), lifts: nInt(w["lifts"]), runs: nInt(w["runs"]), tonnes: nDbl(w["tonnes"]), km: nDbl(w["km"]), bars: list(w["bars"]).map { WeekBar(l: nDbl($0["l"]), r: nDbl($0["r"])) }, steps: nOpt(w["steps"]), sleepMin: nOpt(w["sleepMin"]), rhr: nOpt(w["rhr"]), burned: nOpt(w["burned"]))
+  }
 }
 
+// Why the last read gave nothing — shown small on an empty widget so a problem can be told apart.
+var lastProblem = "no data yet"
+
 func loadData() -> HyvoData? {
-  guard let raw = UserDefaults(suiteName: appGroup)?.string(forKey: "hyvo"), let json = raw.data(using: .utf8) else { return nil }
-  return try? JSONDecoder().decode(HyvoData.self, from: json)
+  guard let defaults = UserDefaults(suiteName: appGroup) else {
+    lastProblem = "no app group"
+    return nil
+  }
+  var text: String? = defaults.string(forKey: "hyvo")
+  if text == nil, let raw = defaults.data(forKey: "hyvo") { text = String(data: raw, encoding: .utf8) }
+  guard let t = text, let bytes = t.data(using: .utf8) else {
+    lastProblem = "nothing saved yet"
+    return nil
+  }
+  guard let obj = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] else {
+    lastProblem = "unreadable data"
+    return nil
+  }
+  return HyvoData(obj)
 }
 
 // MARK: - Palette
@@ -45,7 +85,7 @@ extension Color {
   }
 }
 enum H {
-  static let bg = Color(hex: 0x141416)
+  static let bg = Color(hex: 0x1C1C1E)
   static let text = Color(hex: 0xEDEDEF)
   static let muted = Color(hex: 0x8E8E93)
   static let subtle = Color(hex: 0x6E6E73)
@@ -53,6 +93,9 @@ enum H {
   static let empty = Color(hex: 0x1C1C1F)
   static let strength = Color(hex: 0x22C55E)
   static let run = Color(hex: 0x3B82F6)
+  static let runDeep = Color(hex: 0x1E6FE0)
+  static let sleep = Color(hex: 0xA78BFA)
+  static let heart = Color(hex: 0xF87171)
   static let protein = Color(hex: 0xE07A6E)
   static let carbs = Color(hex: 0xD9A066)
   static let fat = Color(hex: 0x9AA8C7)
@@ -126,7 +169,8 @@ struct EmptyState: View {
   var body: some View {
     VStack(spacing: 4) {
       Text("Hyvo").font(.system(size: 15, weight: .bold)).foregroundColor(H.text)
-      Text("Open the app to load your data").font(.system(size: 11)).foregroundColor(H.muted).multilineTextAlignment(.center)
+      Text("Open Hyvo to load your data").font(.system(size: 11)).foregroundColor(H.muted).multilineTextAlignment(.center)
+      Text(lastProblem).font(.system(size: 9)).foregroundColor(H.subtle).multilineTextAlignment(.center)
     }
   }
 }
@@ -144,22 +188,47 @@ struct Last7View: View {
   let data: HyvoData?
   var body: some View {
     if let d = data {
-      VStack(alignment: .leading, spacing: 10) {
-        Overline(text: "Last 7 days")
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text("\(d.active7)").font(.system(size: 34, weight: .bold)).foregroundColor(H.text)
-          Text("/7 days active").font(.system(size: 13, weight: .medium)).foregroundColor(H.muted)
-          Spacer()
-          Text("\(d.lifts7) lifts · \(d.runs7) runs").font(.system(size: 12, weight: .medium)).foregroundColor(H.muted)
+      HStack(alignment: .top, spacing: 18) {
+        VStack(alignment: .leading, spacing: 0) {
+          Text("LAST 7 DAYS").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundColor(H.muted)
+          Spacer(minLength: 0)
+          HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("\(d.active7)").font(.system(size: 36, weight: .heavy)).foregroundColor(H.text)
+            Text("/7").font(.system(size: 18, weight: .bold)).foregroundColor(H.muted)
+          }
+          Text("days active").font(.system(size: 12, weight: .semibold)).foregroundColor(H.text)
+          Spacer(minLength: 0)
+          HStack(spacing: 6) {
+            Circle().fill(H.strength).frame(width: 8, height: 8)
+            Text("\(d.lifts7) lifts").font(.system(size: 11, weight: .semibold)).foregroundColor(H.text.opacity(0.8))
+          }
+          HStack(spacing: 6) {
+            Circle().fill(H.runDeep).frame(width: 8, height: 8)
+            Text("\(d.runs7) runs").font(.system(size: 11, weight: .semibold)).foregroundColor(H.text.opacity(0.8))
+          }
+          .padding(.top, 3)
         }
-        HStack(spacing: 6) {
-          ForEach(Array(d.last7.enumerated()), id: \.offset) { _, day in
-            VStack(spacing: 4) {
-              RoundedRectangle(cornerRadius: 7)
-                .fill(day.l > 0 && day.r > 0 ? AnyShapeStyle(LinearGradient(colors: [H.strength, H.run], startPoint: .leading, endPoint: .trailing)) : AnyShapeStyle(day.l > 0 ? H.strength : day.r > 0 ? H.run : H.empty))
-                .frame(height: 30)
-              Text(day.d).font(.system(size: 10, weight: .semibold)).foregroundColor(H.subtle)
+        .frame(width: 96, alignment: .leading)
+        HStack(alignment: .bottom, spacing: 0) {
+          ForEach(Array(d.last7.enumerated()), id: \.offset) { i, day in
+            let active = day.l > 0 || day.r > 0
+            let isToday = i == d.last7.count - 1
+            VStack(spacing: 6) {
+              ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 11).fill(H.line)
+                if active {
+                  RoundedRectangle(cornerRadius: 11)
+                    .fill(day.l > 0 && day.r > 0 ? AnyShapeStyle(LinearGradient(colors: [H.strength, H.runDeep], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(day.l > 0 ? H.strength : H.runDeep))
+                    .frame(height: 76)
+                }
+                if isToday && !active {
+                  RoundedRectangle(cornerRadius: 11).strokeBorder(H.muted, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                }
+              }
+              .frame(width: 22, height: 92)
+              Text(day.d).font(.system(size: 11, weight: .bold)).foregroundColor(isToday ? H.text : H.muted)
             }
+            .frame(maxWidth: .infinity)
           }
         }
       }
@@ -303,11 +372,12 @@ struct StatsMediumView: View {
             }
           }
         }
+        Rectangle().fill(H.line).frame(width: 1)
         VStack(alignment: .leading, spacing: 8) {
-          stat("Steps", w.steps.map { fmt(Double($0)) } ?? "—")
-          stat("Sleep", w.sleepMin.map { "\($0 / 60)h \($0 % 60)m" } ?? "—")
-          stat("Rest HR", w.rhr.map { "\($0) bpm" } ?? "—")
-          stat("Burned", w.burned.map { "\(fmt(Double($0))) kcal" } ?? "—")
+          stat("Steps", w.steps.map { fmt(Double($0)) } ?? "—", H.text)
+          stat("Sleep", w.sleepMin.map { "\($0 / 60)h \($0 % 60)m" } ?? "—", H.sleep)
+          stat("Rest HR", w.rhr.map { "\($0) bpm" } ?? "—", H.heart)
+          stat("Burned", w.burned.map { "\(fmt(Double($0))) kcal" } ?? "—", H.text)
         }
         .frame(width: 110)
       }
@@ -316,10 +386,13 @@ struct StatsMediumView: View {
     }
   }
 
-  func stat(_ label: String, _ value: String) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text(label).font(.system(size: 10, weight: .medium)).foregroundColor(H.muted)
-      Text(value).font(.system(size: 13, weight: .semibold)).foregroundColor(H.text)
+  func stat(_ label: String, _ value: String, _ dot: Color) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(spacing: 5) {
+        Circle().fill(dot).frame(width: 6, height: 6)
+        Text(label).font(.system(size: 10, weight: .medium)).foregroundColor(H.muted)
+      }
+      Text(value).font(.system(size: 14, weight: .bold)).foregroundColor(H.text)
     }
   }
 }

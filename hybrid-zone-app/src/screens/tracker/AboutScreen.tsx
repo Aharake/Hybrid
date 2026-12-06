@@ -1,11 +1,12 @@
 import React from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { TrChevLeftIcon, TrChevRightIcon } from '@/icons';
 import Constants from 'expo-constants';
 import { API_BASE_URL } from '@/api/client';
+import { widgetStatus } from '@/engine/widgetSync';
 
 const LINKS: { label: string; url: string }[] = [
   { label: 'Terms of Service', url: `${API_BASE_URL}/terms` },
@@ -32,6 +33,7 @@ export function AboutScreen() {
         <Text style={styles.appName}>Hyvo</Text>
         <Text style={styles.tagline}>Strength Meets Endurance</Text>
         <Text style={styles.version}>Version {Constants.expoConfig?.version ?? '—'}</Text>
+        {Platform.OS === 'ios' && <Text style={styles.version}>Widgets: {widgetStatus()}</Text>}
         <View style={styles.settingsList}>
           {LINKS.map(({ label, url }, i) => (
             <Pressable

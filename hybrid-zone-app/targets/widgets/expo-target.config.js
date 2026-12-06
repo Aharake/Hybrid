@@ -7,7 +7,7 @@ module.exports = (config) => ({
   displayName: 'Hyvo',
   deploymentTarget: '17.0',
   colors: {
-    $widgetBackground: '#141416',
+    $widgetBackground: '#1C1C1E',
     $accent: '#22C55E',
   },
   entitlements: {
