@@ -79,12 +79,17 @@ export function StrengthTab() {
         <Pressable style={[card, styles.program]} onPress={() => navigation.navigate('YourProgram')} accessibilityRole="button" accessibilityHint="Opens your program">
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
             <Defs>
-              <RadialGradient id="prog-glow" cx="100%" cy="0%" r="75%">
-                <Stop offset="0" stopColor={accent} stopOpacity={0.34} />
-                <Stop offset="1" stopColor={accent} stopOpacity={0} />
+              <RadialGradient id="prog-glow-g" cx="100%" cy="0%" r="75%">
+                <Stop offset="0" stopColor={colors.strength} stopOpacity={0.42} />
+                <Stop offset="1" stopColor={colors.strength} stopOpacity={0} />
+              </RadialGradient>
+              <RadialGradient id="prog-glow-b" cx="0%" cy="100%" r="75%">
+                <Stop offset="0" stopColor={colors.running} stopOpacity={0.38} />
+                <Stop offset="1" stopColor={colors.running} stopOpacity={0} />
               </RadialGradient>
             </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow)" />
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow-g)" />
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow-b)" />
           </Svg>
           <View style={styles.programTop}>
             <Text style={styles.overline}>Your program</Text>
@@ -111,7 +116,7 @@ export function StrengthTab() {
           {!!program.weeks && (
             <View style={styles.weekBars}>
               {Array.from({ length: program.weeks }, (_, i) => (
-                <View key={i} style={[styles.weekBar, { backgroundColor: i + 1 < program.week ? accent : i + 1 === program.week ? `${accent}80` : colors.line }]} />
+                <View key={i} style={[styles.weekBar, { backgroundColor: i + 1 < program.week ? colors.strength : i + 1 === program.week ? colors.running : colors.line }]} />
               ))}
             </View>
           )}
