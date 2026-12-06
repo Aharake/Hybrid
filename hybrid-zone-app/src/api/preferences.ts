@@ -11,6 +11,7 @@ export interface AppSettings {
   nutrition?: NutritionTarget;
   statsLayout?: { id: string; size: 'S' | 'M' | 'L' }[];
   program?: { id: string; startedAt: number; builtWeek?: number };
+  runProgram?: { id: string; startedAt: number; builtWeek?: number; goalKm?: number; weeks?: number; days?: string[] };
 }
 
 export type NutritionGoal = 'maintain' | 'cut' | 'bulk' | 'dirty_bulk';

@@ -18,6 +18,7 @@ import { getRunActivities, saveRunActivity, deleteRunActivity, type RunActivityR
 import { saveCustomExercise, getCustomExercises } from '@/api/customExercises';
 import { vibrateRestOver, scheduleRestOver, cancelRestOver } from '@/engine/restAlert';
 import { EXERCISE_POOL, MuscleGroupKey, deriveMuscleGroups, groupOfExercise } from '@/engine/exerciseLibrary';
+import { useRunProgramStore } from './runProgramStore';
 import {
   ActivityItem,
   ActivityType,
@@ -679,6 +680,8 @@ export interface TrackerStore {
   // Lay a program week into the schedule: 'replace' when a program is chosen, 'sync'
   // each new week (updates set counts and runs, keeps the person's swaps and extras).
   applyProgramPlan: (plan: WeekPlan, mode: 'replace' | 'sync') => void;
+  // Replace only the weekly runs (a run program laid into the schedule); lifts stay as they are.
+  applyRunPlans: (runs: Partial<Record<DayLabel, RunSessionPlan>>) => void;
   toggleSessionPaused: (key: SessionKey) => void;
   // The whole week, lifts and runs together (ids are a session key, or "run:Mon"): the items swap onto each other's days.
   reorderWeek: (ids: string[]) => void;
@@ -1647,8 +1650,15 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       });
     }
     const keepActive = get().activeSessionKey;
-    get().setProgram(withPreviousWeights(sortSessionsByDay(next), get().workoutLogs), plan.runs, plan.programId, true);
+    // A run program owns the weekly runs: the strength program never overwrites them.
+    const runs = useRunProgramStore.getState().meta ? get().runSessions : plan.runs;
+    get().setProgram(withPreviousWeights(sortSessionsByDay(next), get().workoutLogs), runs, plan.programId, true);
     if (mode === 'sync' && next[keepActive]) set({ activeSessionKey: keepActive });
+  },
+  applyRunPlans: (runs) => {
+    const keepActive = get().activeSessionKey;
+    get().setProgram(get().sessions, runs, undefined, true);
+    if (get().sessions[keepActive]) set({ activeSessionKey: keepActive });
   },
   reorderWeek: (ids) => {
     const { sessions, runSessions } = get();

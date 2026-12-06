@@ -3,10 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { CalendarWeekWidget } from '@/components/tracker/CalendarWeekWidget';
 import { MetricTile } from '@/components/tracker/MetricTile';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
-import { TrPlayIcon, TrRunSmallIcon, TrSlidersIcon } from '@/icons';
+import { PageTitleParts, RoundButton } from '@/components/tracker/v2';
+import { RunProgramCard } from '@/components/tracker/RunProgramCard';
+import { ChooseRunProgramSheet } from '@/components/tracker/ChooseRunProgramSheet';
+import { TrHistoryIcon, TrPlayIcon, TrRunSmallIcon, TrSlidersIcon } from '@/icons';
+import { useRunProgramInfo } from '@/hooks/useRunProgram';
 import { colors, fonts, typography } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP } from '@/engine/calendar';
 import { addDays, shortDate, startOfWeekMonday } from '@/engine/dates';
@@ -22,8 +27,10 @@ const SNAP_BAR_H = 84;
 
 export function RunningTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { runSessions: allRuns, viewDay, isViewingToday, enabled, order, setOverviewContext, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail } =
+  const { runSessions: allRuns, viewDay, isViewingToday, enabled, order, setOverviewContext, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail, setActivityFilter } =
     useTrackerStore();
+  const runProgram = useRunProgramInfo();
+  const [changeOpen, setChangeOpen] = useState(false);
   const runSessions = activeRuns(allRuns);
 
   const viewRun = runSessions[viewDay] || null;
@@ -57,30 +64,55 @@ export function RunningTab() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.pageTitle}>
-          Go the{'\n'}
-          <Text style={{ color: colors.running }}>distance</Text>
-        </Text>
+        <PageTitleParts
+          line1="Go the"
+          line2={<Text style={{ color: colors.running }}>distance</Text>}
+          right={
+            <RoundButton
+              label="Run history"
+              onPress={() => {
+                setActivityFilter('type', 'running');
+                setActivityFilter('range', 'all');
+                navigation.navigate('AllActivities');
+              }}
+            >
+              <TrHistoryIcon size={18} color={colors.text} />
+            </RoundButton>
+          }
+        />
+        <RunProgramCard info={runProgram} unitSystem={unitSystem} onOpen={() => navigation.navigate('RunProgram')} onChange={() => setChangeOpen(true)} />
         <CalendarWeekWidget />
 
         <View style={styles.heroCard}>
+          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+            <Defs>
+              <RadialGradient id="run-hero-glow" cx="0%" cy="0%" r="70%">
+                <Stop offset="0" stopColor={colors.running} stopOpacity={0.16} />
+                <Stop offset="1" stopColor={colors.running} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#run-hero-glow)" />
+          </Svg>
           <View style={styles.heroBody}>
             <View style={styles.heroPill}>
               <View style={styles.heroPillDot} />
-              <Text style={styles.heroPillText}>{viewRun ? `${dayLabel}'s run` : today ? 'Outdoor run' : dayLabel}</Text>
+              <Text style={styles.heroPillText}>Outdoor run</Text>
             </View>
-            <Text style={styles.heroTitle}>{viewRun ? viewRun.type : today ? 'Ready when you are' : 'No run scheduled'}</Text>
+            <View style={{ gap: 3, paddingHorizontal: 2 }}>
+              <Text style={styles.heroTitle}>{viewRun || today ? 'Ready when you are' : 'No run scheduled'}</Text>
+              <Text style={styles.heroSub}>
+                {viewRun ? `${today ? "Today's plan" : dayLabel} · ${viewRun.type} · ${fmtDistance(viewRun.distance, unitSystem)}` : today ? 'No run planned today — go whenever you like' : `Nothing planned on ${dayLabel}`}
+              </Text>
+            </View>
             <View style={styles.statsRow}>
               {viewRun ? (
                 <>
                   <HeroStat val={fmtDistance(viewRun.distance, unitSystem)} lbl="Target" />
                   <HeroStat val={`${viewRun.duration} min`} lbl="Duration" />
-                  <HeroStat val={viewRun.pace} lbl="Effort" />
                 </>
               ) : (
                 <>
-                  <HeroStat val={`${metrics.running.weekly_dist.value} ${metrics.running.weekly_dist.unit}`} lbl="This week" />
-                  <HeroStat val={metrics.running.avg_pace.value === '—' ? '—' : `${metrics.running.avg_pace.value}${metrics.running.avg_pace.unit}`} lbl="Avg pace (30d)" />
+                  <HeroStat val={metrics.running.avg_pace.value === '—' ? '—' : `${metrics.running.avg_pace.value}${metrics.running.avg_pace.unit}`} lbl="Avg pace" />
                   <HeroStat val={metrics.running.runs_monthly.value} lbl="Runs this month" />
                 </>
               )}
@@ -164,6 +196,7 @@ export function RunningTab() {
           )}
         </View>
       </ScrollView>
+      <ChooseRunProgramSheet visible={changeOpen} onClose={() => setChangeOpen(false)} />
       <TrackerTabBar active="RunningTab" />
     </SafeAreaView>
   );
@@ -241,6 +274,7 @@ function WeeklySnapshot({ weeks, metric, onMetric, unitSystem }: { weeks: Week[]
           const isSelected = i === activeIndex;
           return (
             <Pressable key={w.start} style={styles.snapCol} onPress={() => setSelected((cur) => (cur === i ? null : i))} hitSlop={4}>
+              <Text style={[styles.snapVal, isSelected && { color: colors.text }]}>{v > 0 ? Math.round(v) : ''}</Text>
               <View style={styles.snapBarTrack}>
                 <View
                   style={[
@@ -278,20 +312,21 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
   heroCard: { borderRadius: 26, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  heroBody: { padding: 16 },
-  heroPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.runTint, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  heroBody: { padding: 16, gap: 12 },
+  heroPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.raised, borderRadius: 999, height: 28, paddingHorizontal: 12 },
   heroPillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.running },
-  heroPillText: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.running },
-  heroTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 30, letterSpacing: -0.8, color: colors.text, marginTop: 14, marginBottom: 18, maxWidth: '80%' },
-  statsRow: { flexDirection: 'row', marginBottom: 20, gap: 8 },
-  heroStat: { flex: 1, backgroundColor: colors.raised, borderRadius: 16, paddingVertical: 11, paddingHorizontal: 12 },
+  heroPillText: { fontFamily: fonts.medium, fontSize: 13, color: colors.text },
+  heroTitle: { fontFamily: fonts.semiBold, fontSize: 22, letterSpacing: -0.44, color: colors.text },
+  heroSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  statsRow: { flexDirection: 'row', gap: 8 },
+  heroStat: { flex: 1, backgroundColor: colors.raised, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12 },
   heroStatVal: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
   heroStatLbl: { fontFamily: fonts.medium, fontSize: 11, color: colors.muted, marginTop: 3 },
   heroActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroBtn: { flex: 1, height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.text, borderRadius: 27 },
+  heroBtn: { flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.text, borderRadius: 27 },
   heroBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.onLight },
-  settingsBtn: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  snapCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 24, padding: 16 },
+  settingsBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  snapCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 28, padding: 18 },
   snapHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   snapTitle: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   snapSeg: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: 999, padding: 3 },
@@ -307,6 +342,7 @@ const styles = StyleSheet.create({
   snapCol: { flex: 1, alignItems: 'center', gap: 8, position: 'relative' },
   snapBarTrack: { height: SNAP_BAR_H, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
   snapBar: { width: '72%', borderRadius: 7 },
+  snapVal: { fontFamily: fonts.medium, fontSize: 12, color: colors.neutral500, height: 14 },
   snapLbl: { fontFamily: fonts.medium, fontSize: 10, color: colors.neutral500 },
   snapLblNow: { color: colors.text, fontFamily: fonts.bold },
   snapDot: { position: 'absolute', bottom: -9, width: 4, height: 4, borderRadius: 2, backgroundColor: RUN_LIGHT },

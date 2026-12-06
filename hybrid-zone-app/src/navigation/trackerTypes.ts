@@ -35,6 +35,7 @@ export type TrackerStackParamList = {
   StatsEdit: undefined;
   BlockDetail: undefined;
   YourProgram: undefined;
+  RunProgram: undefined;
   RepeatWorkout: undefined;
 };
 

@@ -23,6 +23,7 @@ import { dayKey } from '@/engine/dates';
 import { activityWhen, type ActivityItem } from '@/engine/records';
 import { fmtDistance, type UnitSystem } from '@/engine/units';
 import { useProgramInfo } from '@/hooks/useProgramInfo';
+import { useRunProgramInfo } from '@/hooks/useRunProgram';
 import { liftTarget } from '@/engine/programEngine';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
@@ -32,6 +33,7 @@ export function HomeTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const user = useAuthStore((s) => s.user);
   const openAddSession = useTrackerStore((s) => s.openAddSession);
+  useRunProgramInfo(); // lays each new week of a run program into the schedule
   const { homeView, setHomeView, load } = useHomeStore();
   const firstName = (user?.name?.trim() || user?.email?.split('@')[0] || '').split(' ')[0];
   const initial = (firstName || 'H').charAt(0).toUpperCase();
@@ -87,7 +89,7 @@ export function HomeTab() {
 
 function TodayView() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { sessions, runSessions: allRuns, viewDay, isViewingToday, activities, workoutLogs, unitSystem, workout, activeSessionKey, setActiveSessionKey, startWorkout, openRunTracker, getActivityRoute, openActivityDetail } =
+  const { sessions, runSessions: allRuns, viewDay, isViewingToday, activities, workoutLogs, unitSystem, workout, activeSessionKey, setActiveSessionKey, startWorkout, openRunTracker, openAddSession, getActivityRoute, openActivityDetail } =
     useTrackerStore();
   const runSessions = useMemo(() => activeRuns(allRuns), [allRuns]);
   const steps = useHealthStore((s) => s.snapshot?.steps ?? null);
@@ -276,9 +278,29 @@ function TodayView() {
           )}
         </View>
       ) : (
-        <View style={[card, styles.restCard]}>
-          <Text style={styles.cardTitle}>{dayWord} · Rest day</Text>
-          <Text style={styles.cardSub}>Nothing scheduled — recover and come back stronger.</Text>
+        <View style={styles.todayCard}>
+          <View style={styles.todayTop}>
+            <View style={styles.todayBadge}>
+              <View style={[styles.todayDot, { backgroundColor: colors.sleep }]} />
+              <Text style={styles.todayBadgeText}>REST DAY</Text>
+            </View>
+            <Pressable style={styles.trainAnyway} onPress={() => navigation.navigate('CustomWorkout')} accessibilityRole="button">
+              <TrPlusIcon size={11} color={colors.onLight} />
+              <Text style={styles.trainAnywayText}>Train anyway</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.todayTitle}>{today ? 'Recover today' : `${dayWord} · rest`}</Text>
+          <View style={styles.restChips}>
+            {['Mobility 15m', 'Walk 30m', 'Sleep 8h'].map((c) => (
+              <View key={c} style={styles.restChip}>
+                <Text style={styles.restChipText}>{c}</Text>
+              </View>
+            ))}
+          </View>
+          <Pressable style={[styles.todayBtn, { height: 44, borderRadius: 22, marginTop: 4 }]} onPress={openAddSession} accessibilityRole="button">
+            <TrPlayIcon size={13} color={colors.text} />
+            <Text style={[styles.todayBtnText, { fontSize: 15 }]}>Log mobility</Text>
+          </Pressable>
         </View>
       )}
 
@@ -457,7 +479,11 @@ const styles = StyleSheet.create({
   todaySets: { fontFamily: fonts.medium, fontSize: 14, color: colors.subtle },
   todayBtn: { marginTop: 10, height: 52, borderRadius: 26, backgroundColor: colors.onLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   todayBtnText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
-  restCard: { padding: 18, borderRadius: 26 },
+  trainAnyway: { height: 28, paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: '#BDBDC2', flexDirection: 'row', alignItems: 'center', gap: 5 },
+  trainAnywayText: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.onLight },
+  restChips: { flexDirection: 'row', gap: 6, marginTop: 6 },
+  restChip: { height: 30, paddingHorizontal: 11, borderRadius: 15, backgroundColor: '#E0E0E4', justifyContent: 'center' },
+  restChipText: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.onLight },
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20 },
   nextWhen: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   nextWhat: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text, marginTop: 1 },

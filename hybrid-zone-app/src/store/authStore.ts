@@ -11,6 +11,7 @@ import { readOfflineCache, setOfflineUser } from '@/engine/offlineSync';
 import { resetFoodStore } from './foodStore';
 import { resetHomeStore } from './homeStore';
 import { resetProgramStore } from '@/hooks/useProgramInfo';
+import { resetRunProgramStore } from '@/store/runProgramStore';
 
 // Set once Google Cloud Console credentials exist (see README) — the Google
 // button in AuthScreen hides itself until this is present, so this file is
@@ -136,6 +137,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
             resetFoodStore();
     resetHomeStore();
     resetProgramStore();
+    resetRunProgramStore();
           }
           set({ user: data.user });
           setOfflineUser(data.user);
@@ -157,6 +159,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     resetFoodStore();
     resetHomeStore();
     resetProgramStore();
+    resetRunProgramStore();
       useRootStore.getState().setPhase('onboarding');
       return;
     }
@@ -329,6 +332,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     resetFoodStore();
     resetHomeStore();
     resetProgramStore();
+    resetRunProgramStore();
     useSubscriptionStore.getState().logoutUser().catch(() => {});
     useRootStore.getState().setPhase('loggedOut');
   },
@@ -351,6 +355,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     resetFoodStore();
     resetHomeStore();
     resetProgramStore();
+    resetRunProgramStore();
     useSubscriptionStore.getState().logoutUser().catch(() => {});
     useRootStore.getState().setPhase('loggedOut');
     return { ok: true };

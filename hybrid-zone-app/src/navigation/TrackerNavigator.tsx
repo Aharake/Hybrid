@@ -37,6 +37,7 @@ import { BarcodeScanScreen } from '@/screens/tracker/BarcodeScanScreen';
 import { StatsEditScreen } from '@/screens/tracker/StatsEditScreen';
 import { BlockDetailScreen } from '@/screens/tracker/BlockDetailScreen';
 import { YourProgramScreen } from '@/screens/tracker/YourProgramScreen';
+import { RunProgramScreen } from '@/screens/tracker/RunProgramScreen';
 import { RepeatWorkoutScreen } from '@/screens/tracker/RepeatWorkoutScreen';
 
 const Stack = createNativeStackNavigator<TrackerStackParamList>();
@@ -88,6 +89,7 @@ export function TrackerNavigator() {
       <Stack.Screen name="StatsEdit" component={StatsEditScreen} options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="BlockDetail" component={BlockDetailScreen} />
       <Stack.Screen name="YourProgram" component={YourProgramScreen} />
+      <Stack.Screen name="RunProgram" component={RunProgramScreen} />
       <Stack.Screen name="RepeatWorkout" component={RepeatWorkoutScreen} />
     </Stack.Navigator>
     <TrackerOverlays />
