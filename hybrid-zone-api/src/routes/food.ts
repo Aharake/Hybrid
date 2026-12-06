@@ -168,7 +168,7 @@ export async function foodRoutes(app: FastifyInstance) {
   app.put('/saved-foods', async (request, reply) => {
     const user = await requireUser(request, reply);
     if (!user) return;
-    const parsed = z.object({ kind: z.enum(['favourite', 'custom']), key: z.string().min(1).max(160), food: z.record(z.string(), z.any()) }).safeParse(request.body);
+    const parsed = z.object({ kind: z.enum(['favourite', 'custom', 'meal', 'recipe']), key: z.string().min(1).max(160), food: z.record(z.string(), z.any()) }).safeParse(request.body);
     if (!parsed.success) {
       reply.code(400).send({ error: parsed.error.flatten() });
       return;
