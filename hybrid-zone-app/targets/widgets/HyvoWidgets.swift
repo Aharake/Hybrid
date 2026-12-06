@@ -33,7 +33,7 @@ struct FoodData {
 }
 struct WeekData {
   let done: Int; let planned: Int; let lifts: Int; let runs: Int
-  let tonnes: Double; let km: Double
+  let kg: Double; let km: Double
   let bars: [WeekBar]
   let steps: Int?; let sleepMin: Int?; let rhr: Int?; let burned: Int?
 }
@@ -52,7 +52,7 @@ struct HyvoData {
     let f = dict(j["food"])
     food = FoodData(hasTarget: (f["hasTarget"] as? Bool) ?? false, target: nDbl(f["target"]), eaten: nDbl(f["eaten"]), p: nDbl(f["p"]), pt: nDbl(f["pt"]), c: nDbl(f["c"]), ct: nDbl(f["ct"]), f: nDbl(f["f"]), ft: nDbl(f["ft"]), water: nDbl(f["water"]), waterGoal: nDbl(f["waterGoal"]))
     let w = dict(j["week"])
-    week = WeekData(done: nInt(w["done"]), planned: nInt(w["planned"]), lifts: nInt(w["lifts"]), runs: nInt(w["runs"]), tonnes: nDbl(w["tonnes"]), km: nDbl(w["km"]), bars: list(w["bars"]).map { WeekBar(l: nDbl($0["l"]), r: nDbl($0["r"])) }, steps: nOpt(w["steps"]), sleepMin: nOpt(w["sleepMin"]), rhr: nOpt(w["rhr"]), burned: nOpt(w["burned"]))
+    week = WeekData(done: nInt(w["done"]), planned: nInt(w["planned"]), lifts: nInt(w["lifts"]), runs: nInt(w["runs"]), kg: w["kg"] != nil ? nDbl(w["kg"]) : nDbl(w["tonnes"]) * 1000, km: nDbl(w["km"]), bars: list(w["bars"]).map { WeekBar(l: nDbl($0["l"]), r: nDbl($0["r"])) }, steps: nOpt(w["steps"]), sleepMin: nOpt(w["sleepMin"]), rhr: nOpt(w["rhr"]), burned: nOpt(w["burned"]))
   }
 }
 
@@ -336,7 +336,7 @@ struct StatsSmallView: View {
           Text("\(w.done)").font(.system(size: 34, weight: .bold)).foregroundColor(H.text)
           Text("/\(w.planned)").font(.system(size: 15, weight: .semibold)).foregroundColor(H.muted)
         }
-        Text(w.planned > w.done ? "sessions · \(w.planned - w.done) to go" : "sessions · week done").font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
+        Text("sessions this week").font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
         Spacer(minLength: 0)
         HStack(spacing: 10) {
           Label("\(w.lifts) lifts", systemImage: "circle.fill").font(.system(size: 11, weight: .semibold)).foregroundColor(H.strength)
@@ -358,9 +358,9 @@ struct StatsMediumView: View {
       HStack(spacing: 16) {
         VStack(alignment: .leading, spacing: 6) {
           Overline(text: "Training · this week")
-          HStack(spacing: 12) {
-            Text(String(format: "%.1f t", w.tonnes)).font(.system(size: 20, weight: .bold)).foregroundColor(H.strength)
-            Text(String(format: "%.1f km", w.km)).font(.system(size: 20, weight: .bold)).foregroundColor(H.run)
+          HStack(spacing: 10) {
+            Text("\(fmt(w.kg)) kg").font(.system(size: 18, weight: .bold)).foregroundColor(H.strength).lineLimit(1).minimumScaleFactor(0.7)
+            Text(String(format: "%.1f km", w.km)).font(.system(size: 18, weight: .bold)).foregroundColor(H.run).lineLimit(1).minimumScaleFactor(0.7)
           }
           HStack(alignment: .bottom, spacing: 5) {
             ForEach(Array(w.bars.enumerated()), id: \.offset) { _, b in

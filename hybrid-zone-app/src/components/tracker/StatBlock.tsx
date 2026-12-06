@@ -81,7 +81,7 @@ export function StatBlock({ id, size, data, range, unitSystem, onPress }: { id: 
     case 'calories': {
       const c = caloriesStats(data, range);
       if (!c.logged) {
-        body = <Empty text="Log food on the Food tab to see your calories here." />;
+        body = <Empty text="Log food on the Fuel tab to see your calories here." />;
         break;
       }
       const max = Math.max(c.goal, ...c.bars.map((b) => b.value), 1);
@@ -136,7 +136,7 @@ export function StatBlock({ id, size, data, range, unitSystem, onPress }: { id: 
               {g.done}/{g.planned || '–'}
             </Text>
           </Ring>
-          <Text style={[styles.small, { flex: 1 }]}>{g.planned ? (g.done >= g.planned ? 'Week done' : `${g.planned - g.done} to go`) : 'No plan set'}</Text>
+          <Text style={[styles.small, { flex: 1 }]}>{g.planned ? 'Sessions this week' : 'No plan set'}</Text>
         </View>
       );
       break;
@@ -248,7 +248,7 @@ export function StatBlock({ id, size, data, range, unitSystem, onPress }: { id: 
           {w.change !== null && <Text style={styles.small}>{w.change === 0 ? 'No change this week' : `${w.change < 0 ? '↓' : '↑'} ${Math.abs(w.change)} kg this week`}</Text>}
         </>
       ) : (
-        <Empty text="Log your weight from the Food tab's daily target." />
+        <Empty text="Log your weight from the Fuel tab's daily target." />
       );
       break;
     }

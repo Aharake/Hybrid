@@ -59,11 +59,14 @@ export function DayArc() {
 
   return (
     <View style={styles.wrap} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
-      <View style={styles.pillRow} pointerEvents="box-none">
-        <Pressable style={styles.pill} onPress={today ? undefined : resetToToday} accessibilityRole="button" accessibilityLabel={today ? 'Today' : 'Jump to today'}>
-          <Text style={styles.pillText}>{today ? 'Today' : named}</Text>
-        </Pressable>
-      </View>
+      {/* The "Today" pill is gone; a day other than today still shows its name, tap to jump back. */}
+      {!today && (
+        <View style={styles.pillRow} pointerEvents="box-none">
+          <Pressable style={styles.pill} onPress={resetToToday} accessibilityRole="button" accessibilityLabel="Jump to today">
+            <Text style={styles.pillText}>{named}</Text>
+          </Pressable>
+        </View>
+      )}
       {SLOTS.map((slot, i) => {
         const a = abs + (i - 2);
         const label = DAY_LABELS[((a % 7) + 7) % 7];

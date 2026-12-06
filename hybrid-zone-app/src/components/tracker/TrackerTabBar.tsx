@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, fonts } from '@/theme/trackerTokens';
@@ -11,9 +12,9 @@ type IconC = (p: { size?: number; color?: string }) => React.ReactElement;
 
 const ALL_ITEMS: { route: string; label: string; Icon: IconC }[] = [
   { route: 'HomeTab', label: 'Home', Icon: NavHomeIcon },
-  { route: 'StrengthTab', label: 'Workout', Icon: NavWorkoutIcon },
+  { route: 'StrengthTab', label: 'Lift', Icon: NavWorkoutIcon },
   { route: 'RunningTab', label: 'Run', Icon: NavRunIcon },
-  { route: 'FoodTab', label: 'Food', Icon: NavFoodIcon },
+  { route: 'FoodTab', label: 'Fuel', Icon: NavFoodIcon },
 ];
 // Food shows up as soon as its screen is registered as a tab route.
 const ITEMS = ALL_ITEMS.filter((i) => (TAB_ROUTES as readonly string[]).includes(i.route)) as { route: TabRouteName; label: string; Icon: IconC }[];
@@ -27,9 +28,22 @@ interface Props {
 // are icons only.
 export function TrackerTabBar({ active }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
+  const { width } = useWindowDimensions();
 
   return (
     <View style={styles.wrap}>
+      {/* Content fades out above the bar instead of being cut off in a hard line. */}
+      <View style={[styles.fade, { width }]} pointerEvents="none">
+        <Svg width={width} height={FADE_H}>
+          <Defs>
+            <LinearGradient id="tabfade" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.bg} stopOpacity={0} />
+              <Stop offset="1" stopColor={colors.bg} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width={width} height={FADE_H} fill="url(#tabfade)" />
+        </Svg>
+      </View>
       <ActiveWorkoutBar />
       <View style={styles.bar}>
         {ITEMS.map(({ route, label, Icon }) => {
@@ -56,7 +70,10 @@ export function TrackerTabBar({ active }: Props) {
   );
 }
 
+const FADE_H = 28;
+
 const styles = StyleSheet.create({
+  fade: { position: 'absolute', left: 0, top: -FADE_H, height: FADE_H },
   wrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, backgroundColor: colors.bg },
   bar: {
     height: 64,

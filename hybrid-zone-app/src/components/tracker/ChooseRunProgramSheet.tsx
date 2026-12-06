@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from './Glow';
 import { Sheet } from './Sheet';
 import { PrimaryButton } from './v2';
 import { NavRunIcon, TrCheckIcon, TrSlidersIcon } from '@/icons';
@@ -83,17 +83,7 @@ export function ChooseRunProgramSheet({ visible, onClose }: { visible: boolean; 
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
             >
-              {!custom && (
-                <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-                  <Defs>
-                    <RadialGradient id={`rg-${p.id}`} cx="100%" cy="0%" r="75%">
-                      <Stop offset="0" stopColor={BLUE} stopOpacity={0.2} />
-                      <Stop offset="1" stopColor={BLUE} stopOpacity={0} />
-                    </RadialGradient>
-                  </Defs>
-                  <Rect x="0" y="0" width="100%" height="100%" fill={`url(#rg-${p.id})`} />
-                </Svg>
-              )}
+              {!custom && <Glow glows={[{ color: BLUE, opacity: 0.2, cx: '100%', cy: '0%', r: '75%' }]} />}
               <View style={[styles.icon, { backgroundColor: custom ? colors.raised : `${BLUE}29` }]}>
                 {custom ? <TrSlidersIcon size={18} color={colors.text} /> : <NavRunIcon size={20} color={BLUE} />}
               </View>

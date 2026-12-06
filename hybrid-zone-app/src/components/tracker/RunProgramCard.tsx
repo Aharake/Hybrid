@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from './Glow';
 import { NavRunIcon, TrChevRightIcon, TrSwapIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
 import { fmtDistance, type UnitSystem } from '@/engine/units';
@@ -14,15 +14,7 @@ export function RunProgramCard({ info, unitSystem, onOpen, onChange }: { info: R
   const set = !!info.def;
   return (
     <Pressable style={styles.card} onPress={set ? onOpen : onChange} disabled={set && !onOpen} accessibilityRole="button">
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-        <Defs>
-          <RadialGradient id="run-prog-glow" cx="100%" cy="0%" r="75%">
-            <Stop offset="0" stopColor={BLUE} stopOpacity={0.32} />
-            <Stop offset="1" stopColor={BLUE} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#run-prog-glow)" />
-      </Svg>
+      <Glow glows={[{ color: BLUE, opacity: 0.32, cx: '100%', cy: '0%', r: '75%' }]} />
       <View style={styles.top}>
         <Text style={styles.overline}>Your program</Text>
         <Pressable style={styles.changeBtn} onPress={onChange} accessibilityRole="button">

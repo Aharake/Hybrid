@@ -257,7 +257,7 @@ export function CalorieTargetScreen() {
       <MacroEditSheet visible={macroOpen} onClose={() => setMacroOpen(false)} kcal={finalKcal} protein={split.protein} fat={split.fat} custom={!!macros} onSave={(p, f) => setMacros({ protein: p, fat: f })} onReset={() => setMacros(null)} />
 
       <View style={styles.footer}>
-        {step === 3 && <Text style={styles.footNote}>You can change this anytime from the Food tab.</Text>}
+        {step === 3 && <Text style={styles.footNote}>You can change this anytime from the Fuel tab.</Text>}
         {step === 0 && <PrimaryButton height={56} label="Update my target" onPress={() => setStep(1)} />}
         {step === 1 && <PrimaryButton height={56} label="Continue" onPress={() => setStep(2)} disabled={!bodyLoaded} />}
         {step === 2 && <PrimaryButton height={56} label="Continue" onPress={() => setStep(3)} />}

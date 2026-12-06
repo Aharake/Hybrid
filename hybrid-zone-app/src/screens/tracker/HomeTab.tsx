@@ -169,7 +169,7 @@ function TodayView() {
           {doneWeek}
           <Text style={styles.bigOf}>/{planned}</Text>
         </Text>
-        <Text style={styles.bigSub}>{planned ? `Sessions this week · ${doneWeek >= planned ? 'all done' : `${planned - doneWeek} to go`}` : 'Set up your program on the Workout tab'}</Text>
+        <Text style={styles.bigSub}>{planned ? 'Sessions this week' : 'Set up your program on the Lift tab'}</Text>
         {segs.length > 0 && (
           <View style={styles.segs}>
             {segs.map((c, i) => (

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from './Glow';
 import { Sheet } from './Sheet';
 import { PrimaryButton } from './v2';
 import { BoltIcon, HeartIcon, NavRunIcon, NavWorkoutIcon, TrCheckIcon, TrFlameIcon, TrTrophyIcon } from '@/icons';
@@ -98,15 +98,7 @@ ${PROGRAM_DISCLAIMER}`, [
           const on = sel === p.id;
           return (
             <Pressable key={p.id} onPress={() => setPicked(p.id)} style={[styles.tile, on && { borderColor: `${p.accent}80` }]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
-              <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-                <Defs>
-                  <RadialGradient id={`g-${p.id}`} cx="90%" cy="0%" r="60%">
-                    <Stop offset="0" stopColor={p.accent} stopOpacity={0.35} />
-                    <Stop offset="1" stopColor={p.accent} stopOpacity={0} />
-                  </RadialGradient>
-                </Defs>
-                <Rect x="0" y="0" width="100%" height="100%" fill={`url(#g-${p.id})`} />
-              </Svg>
+              <Glow glows={[{ color: p.accent, opacity: 0.35, cx: '90%', cy: '0%', r: '60%' }]} />
               <View style={[styles.icon, { backgroundColor: `${p.accent}26` }]}>{programIcon(p, 18)}</View>
               {on && (
                 <View style={[styles.check, { backgroundColor: p.accent }]}>

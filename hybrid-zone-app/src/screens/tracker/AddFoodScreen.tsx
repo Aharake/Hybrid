@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from '@/components/tracker/Glow';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -319,15 +319,7 @@ function BestMatch({ item, onPress, onAdd, added }: { item: FoodItem; onPress: (
   const verified = item.source === 'usda' || item.source === 'nutritionix' || item.source === 'fatsecret';
   return (
     <View style={[card, styles.best]}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-        <Defs>
-          <RadialGradient id="best-glow" cx="100%" cy="0%" r="60%">
-            <Stop offset="0" stopColor={colors.protein} stopOpacity={0.18} />
-            <Stop offset="1" stopColor={colors.protein} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#best-glow)" />
-      </Svg>
+      <Glow glows={[{ color: colors.protein, opacity: 0.18, cx: '100%', cy: '0%', r: '60%' }]} />
       <Pressable style={{ flex: 1, gap: 4 }} onPress={onPress}>
         <View style={styles.rowNameLine}>
           <Text style={styles.bestTitle} numberOfLines={1}>

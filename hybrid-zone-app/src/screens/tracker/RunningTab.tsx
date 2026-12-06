@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from '@/components/tracker/Glow';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { PageTitleParts, RoundButton } from '@/components/tracker/v2';
 import { RunProgramCard } from '@/components/tracker/RunProgramCard';
@@ -80,15 +80,7 @@ export function RunningTab() {
         <RunProgramCard info={runProgram} unitSystem={unitSystem} onOpen={() => navigation.navigate('RunProgram')} onChange={() => setChangeOpen(true)} />
 
         <View style={styles.heroCard}>
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-            <Defs>
-              <RadialGradient id="run-hero-glow" cx="0%" cy="0%" r="70%">
-                <Stop offset="0" stopColor={colors.running} stopOpacity={0.16} />
-                <Stop offset="1" stopColor={colors.running} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#run-hero-glow)" />
-          </Svg>
+          <Glow glows={[{ color: colors.running, opacity: 0.16, cx: '0%', cy: '0%', r: '70%' }]} />
           <View style={styles.heroBody}>
             <View style={styles.heroPill}>
               <View style={styles.heroPillDot} />

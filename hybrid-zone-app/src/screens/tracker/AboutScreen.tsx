@@ -31,7 +31,7 @@ export function AboutScreen() {
           <Image source={require('../../../assets/logo-mark.png')} style={styles.logo} resizeMode="contain" />
         </View>
         <Text style={styles.appName}>Hyvo</Text>
-        <Text style={styles.tagline}>Lift. Run. Refuel.</Text>
+        <Text style={styles.tagline}>Lift. Run. Fuel.</Text>
         <Text style={styles.version}>Version {Constants.expoConfig?.version ?? '—'}</Text>
         {Platform.OS === 'ios' && <Text style={styles.version}>Widgets: {widgetStatus()}</Text>}
         <View style={styles.settingsList}>

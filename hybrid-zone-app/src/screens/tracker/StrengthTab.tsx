@@ -7,7 +7,7 @@ import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { AddSetSheet } from '@/components/tracker/AddSetSheet';
 import { Sheet } from '@/components/tracker/Sheet';
 import { ChooseProgramSheet, programIcon } from '@/components/tracker/ChooseProgramSheet';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { Glow } from '@/components/tracker/Glow';
 import { PageTitleParts, RoundButton, card } from '@/components/tracker/v2';
 import { NavWorkoutIcon, TrChartIcon, TrCheckIcon, TrChevRightIcon, TrHistoryIcon, TrPlayIcon, TrPlusIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
@@ -77,20 +77,12 @@ export function StrengthTab() {
 
         {/* Program */}
         <Pressable style={[card, styles.program]} onPress={() => navigation.navigate('YourProgram')} accessibilityRole="button" accessibilityHint="Opens your program">
-          <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-            <Defs>
-              <RadialGradient id="prog-glow-g" cx="100%" cy="0%" r="75%">
-                <Stop offset="0" stopColor={colors.strength} stopOpacity={0.42} />
-                <Stop offset="1" stopColor={colors.strength} stopOpacity={0} />
-              </RadialGradient>
-              <RadialGradient id="prog-glow-b" cx="0%" cy="100%" r="75%">
-                <Stop offset="0" stopColor={colors.running} stopOpacity={0.38} />
-                <Stop offset="1" stopColor={colors.running} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow-g)" />
-            <Rect x="0" y="0" width="100%" height="100%" fill="url(#prog-glow-b)" />
-          </Svg>
+          <Glow
+            glows={[
+              { color: colors.strength, opacity: 0.42, cx: '100%', cy: '0%', r: '75%' },
+              { color: colors.running, opacity: 0.38, cx: '0%', cy: '100%', r: '75%' },
+            ]}
+          />
           <View style={styles.programTop}>
             <Text style={styles.overline}>Your program</Text>
             <Pressable style={styles.changeBtn} onPress={() => setChangeOpen(true)} accessibilityRole="button">

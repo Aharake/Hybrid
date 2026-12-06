@@ -10,6 +10,7 @@ import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { Bar, Overline, PageTitle, Ring, RoundButton, SecondaryButton, card } from '@/components/tracker/v2';
 import { TrChevLeftIcon, TrChevRightIcon, TrFlameIcon, TrMonthIcon, TrPlusIcon, TrTrashIcon, TargetIcon } from '@/icons';
 import { colors, fonts } from '@/theme/trackerTokens';
+import type { Meal } from '@/api/food';
 import { useFoodStore } from '@/store/foodStore';
 import { useHealthStore } from '@/store/healthStore';
 import { dayKey } from '@/engine/dates';
@@ -17,6 +18,7 @@ import { DEFAULT_WATER_ML, GLASS_ML, GOALS, MEAL_LABEL } from '@/engine/nutritio
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
+const MEAL_ORDER: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 function dayTitle(day: string): { top: string; sub: string } {
   const [y, m, d] = day.split('-').map(Number);
@@ -187,10 +189,16 @@ export function FoodTab() {
         {logs.length === 0 ? (
           <Text style={styles.empty}>{isToday ? 'Nothing logged yet today. Tap Add food to start.' : 'Nothing logged on this day.'}</Text>
         ) : (
-          <View style={{ gap: 10 }}>
-            {[...logs]
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-              .map((e) => (
+          <View style={{ gap: 18 }}>
+            {MEAL_ORDER.map((meal) => ({ meal, items: logs.filter((x) => x.meal === meal).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }))
+              .filter((s) => s.items.length > 0)
+              .map((s) => (
+                <View key={s.meal} style={{ gap: 10 }}>
+                  <View style={styles.mealHead}>
+                    <Text style={styles.mealName}>{MEAL_LABEL[s.meal]}</Text>
+                    <Text style={styles.mealKcal}>{fmt(s.items.reduce((n, x) => n + x.kcal, 0))} kcal</Text>
+                  </View>
+            {s.items.map((e) => (
                 <Swipeable
                   key={e.id}
                   renderRightActions={() => (
@@ -217,7 +225,7 @@ export function FoodTab() {
                         <TrFlameIcon size={13} color={colors.text} />
                         <Text style={styles.kcal}>{fmt(e.kcal)} kcal</Text>
                         <Text style={styles.foodMeta} numberOfLines={1}>
-                          · {MEAL_LABEL[e.meal]} · {e.amount}
+                          · {e.amount}
                         </Text>
                       </View>
                       <View style={styles.macroLine}>
@@ -228,6 +236,8 @@ export function FoodTab() {
                     </View>
                   </Pressable>
                 </Swipeable>
+            ))}
+                </View>
               ))}
           </View>
         )}
@@ -293,6 +303,9 @@ const styles = StyleSheet.create({
   editText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.onLight },
   trackedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingHorizontal: 4 },
   empty: { fontFamily: fonts.regular, fontSize: 13, color: colors.subtle, paddingHorizontal: 4 },
+  mealHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  mealName: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+  mealKcal: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted },
   foodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 22 },
   thumb: { width: 64, height: 64, borderRadius: 16, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   foodTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

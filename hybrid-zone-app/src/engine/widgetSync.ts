@@ -94,7 +94,7 @@ function snapshot() {
       planned: Object.keys(activeSessions(t.sessions)).length + Object.keys(activeRuns(t.runSessions)).length,
       lifts: weekLogs.length,
       runs: weekRuns.length,
-      tonnes: Math.round(weekLogs.reduce((n, l) => n + l.sets.reduce((m, x) => m + x.weight * x.reps, 0), 0) / 100) / 10,
+      kg: Math.round(weekLogs.reduce((n, l) => n + l.sets.reduce((m, x) => m + x.weight * x.reps, 0), 0)),
       km: Math.round(weekRuns.reduce((n, a) => n + (a.runStats?.distance ?? 0), 0) * 10) / 10,
       bars,
       steps: h?.steps != null ? Math.round(h.steps) : null,
