@@ -4,8 +4,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { CalendarWeekWidget } from '@/components/tracker/CalendarWeekWidget';
-import { MetricTile } from '@/components/tracker/MetricTile';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { PageTitleParts, RoundButton } from '@/components/tracker/v2';
 import { RunProgramCard } from '@/components/tracker/RunProgramCard';
@@ -15,7 +13,7 @@ import { useRunProgramInfo } from '@/hooks/useRunProgram';
 import { colors, fonts, typography } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP } from '@/engine/calendar';
 import { addDays, shortDate, startOfWeekMonday } from '@/engine/dates';
-import { useTrackerStore, sortedMetrics, activeRuns } from '@/store/trackerStore';
+import { useTrackerStore, activeRuns } from '@/store/trackerStore';
 import { fmtDistance, fmtPaceFromSecPerKm, UnitSystem } from '@/engine/units';
 import { activityWhen } from '@/engine/records';
 import { useMetrics } from '@/hooks/useStats';
@@ -27,7 +25,7 @@ const SNAP_BAR_H = 84;
 
 export function RunningTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { runSessions: allRuns, viewDay, isViewingToday, enabled, order, setOverviewContext, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail, setActivityFilter } =
+  const { runSessions: allRuns, viewDay, isViewingToday, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail, setActivityFilter } =
     useTrackerStore();
   const runProgram = useRunProgramInfo();
   const [changeOpen, setChangeOpen] = useState(false);
@@ -37,8 +35,7 @@ export function RunningTab() {
   const dayLabel = isViewingToday() ? 'Today' : DAY_FULL_MAP[viewDay];
   const today = isViewingToday();
   const metrics = useMetrics();
-  const runningMetrics = sortedMetrics('running', order.running).filter((m) => enabled.running[m.id]);
-  const recentRuns = activities.filter((a) => a.type === 'running' && a.runStats).slice(0, 4);
+    const recentRuns = activities.filter((a) => a.type === 'running' && a.runStats).slice(0, 4);
 
   // Distance and time for this week and the five before it, from saved runs.
   const [snapMetric, setSnapMetric] = useState<'distance' | 'time'>('distance');
@@ -81,7 +78,6 @@ export function RunningTab() {
           }
         />
         <RunProgramCard info={runProgram} unitSystem={unitSystem} onOpen={() => navigation.navigate('RunProgram')} onChange={() => setChangeOpen(true)} />
-        <CalendarWeekWidget />
 
         <View style={styles.heroCard}>
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
@@ -132,27 +128,6 @@ export function RunningTab() {
         </View>
 
         <WeeklySnapshot weeks={weeks} metric={snapMetric} onMetric={setSnapMetric} unitSystem={unitSystem} />
-
-        <View>
-          <View style={styles.rowBetween}>
-            <Text style={typography.sectionTitle}>Overview</Text>
-            <Text
-              style={styles.link}
-              onPress={() => {
-                setOverviewContext('running');
-                navigation.navigate('ViewAllOverview');
-              }}
-            >
-              View All
-            </Text>
-          </View>
-          <View style={styles.metricsGrid}>
-            {runningMetrics.map((m) => {
-              const r = metrics.running[m.id];
-              return <MetricTile key={m.id} icon={m.icon} label={r.label ?? m.label} value={r.value} unit={r.unit} widthPct={48} />;
-            })}
-          </View>
-        </View>
 
         <View>
           <Text style={[typography.sectionTitle, { marginBottom: 10 }]}>Recent Runs</Text>
