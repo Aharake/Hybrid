@@ -1,0 +1,6 @@
+
+# Signing files (never commit)
+hybrid-zone-app/credentials.json
+hybrid-zone-app/credentials/
+*.p12
+*.mobileprovision

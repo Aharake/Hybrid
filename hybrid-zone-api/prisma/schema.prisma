@@ -33,6 +33,10 @@ model User {
   customExercises   CustomExercise[]
   preferences       Preferences?
   subscription      Subscription?
+  foodLogs          FoodLog[]
+  waterLogs         WaterLog[]
+  bodyWeights       BodyWeight[]
+  savedFoods        SavedFood[]
 
   @@map("user")
 }
@@ -98,6 +102,7 @@ model OnboardingAnswers {
   age            Int?
   weightKg       Float?
   heightCm       Float?
+  sex            String? // 'male' | 'female' — for the calorie-target formula (Mifflin-St Jeor)
   strengthExp    String?
   runningExp     String?
   strengthGoal   String?
@@ -138,6 +143,7 @@ model TrainingSession {
   key      String // 'Push' | 'Pull' | 'Legs' | 'Upper', etc.
   day      String
   duration Int
+  paused   Boolean @default(false) // switched off in the app: kept in the program, but not scheduled
 
   exercises   Exercise[]
   workoutLogs WorkoutLog[]
@@ -155,6 +161,7 @@ model Exercise {
   group    String
   sets     Int
   previous Float?
+  position Int    @default(0) // order within the session, as arranged in the app
 
   loggedSets LoggedSet[]
 
@@ -246,4 +253,64 @@ model Subscription {
   updatedAt     DateTime  @updatedAt
 
   @@map("subscription")
+}
+
+// Food tracking. `day` is the person's local calendar day ("2026-12-05"), so a
+// meal logged at 11pm stays on that day whatever the server's time zone.
+model FoodLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String
+  meal      String // breakfast | lunch | dinner | snack
+  name      String
+  brand     String?
+  amount    String // what was eaten, as shown: "150 g", "1 bowl"
+  grams     Float?
+  kcal      Float
+  protein   Float
+  carbs     Float
+  fat       Float
+  source    String? // off | usda | fatsecret | nutritionix | custom | quick
+  sourceId  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, day])
+  @@map("food_log")
+}
+
+model WaterLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  ml     Int
+
+  @@unique([userId, day])
+  @@map("water_log")
+}
+
+model BodyWeight {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  kg     Float
+
+  @@unique([userId, day])
+  @@map("body_weight")
+}
+
+// Favourites and the person's own foods ("My foods").
+model SavedFood {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // favourite | custom
+  key       String // source:id, or the name for a custom food
+  food      Json
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, key])
+  @@map("saved_food")
 }

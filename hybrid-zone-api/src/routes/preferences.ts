@@ -22,6 +22,26 @@ const bodySchema = z.object({
           stepGoal: z.number().int().min(1000).max(50000),
         })
         .optional(),
+      // Food: the daily calorie/macro target and how it was worked out.
+      nutrition: z
+        .object({
+          kcal: z.number().int().min(800).max(8000),
+          protein: z.number().int().min(0).max(600),
+          carbs: z.number().int().min(0).max(1200),
+          fat: z.number().int().min(0).max(400),
+          goal: z.enum(['maintain', 'cut', 'bulk', 'dirty_bulk']),
+          activity: z.number().min(1).max(2.5),
+          custom: z.boolean().optional(),
+          waterMl: z.number().int().min(500).max(8000).optional(),
+        })
+        .optional(),
+      // Home → Stats: which blocks show, in what order and at what size.
+      statsLayout: z
+        .array(z.object({ id: z.string().max(30), size: z.enum(['S', 'M', 'L']) }))
+        .max(40)
+        .optional(),
+      // The training program picked on the Workout tab, and when it started.
+      program: z.object({ id: z.string().max(40), startedAt: z.number(), builtWeek: z.number().int().min(0).max(60).optional() }).optional(),
     })
     .optional(),
 });

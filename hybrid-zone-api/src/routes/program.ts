@@ -15,6 +15,8 @@ const sessionSchema = z.object({
   key: z.string(),
   day: z.string(),
   duration: z.number().int(),
+  // Older app versions don't send it; a missing value means "not paused".
+  paused: z.boolean().optional(),
   exercises: z.array(exerciseSchema),
 });
 
@@ -35,13 +37,19 @@ const programSchema = z.object({
   runDays: z.array(runDaySchema).nullable().optional(),
 });
 
+// Exercises come back in the order the person arranged them (id breaks ties for
+// rows saved before positions existed, which all have position 0).
+const SESSIONS_WITH_ORDERED_EXERCISES = {
+  sessions: { include: { exercises: { orderBy: [{ position: 'asc' as const }, { id: 'asc' as const }] } } },
+};
+
 export async function programRoutes(app: FastifyInstance) {
   app.get('/program', async (request, reply) => {
     const user = await requireUser(request, reply);
     if (!user) return;
     const program = await prisma.program.findUnique({
       where: { userId: user.id },
-      include: { sessions: { include: { exercises: true } } },
+      include: SESSIONS_WITH_ORDERED_EXERCISES,
     });
     reply.send(program);
   });
@@ -78,14 +86,16 @@ export async function programRoutes(app: FastifyInstance) {
             key: s.key,
             day: s.day,
             duration: s.duration,
-            exercises: { create: s.exercises },
+            paused: s.paused ?? false,
+            // The array order is the order the person arranged them in.
+            exercises: { create: s.exercises.map((e, position) => ({ ...e, position })) },
           },
         });
       }
 
       return tx.program.findUniqueOrThrow({
         where: { id: programRecord.id },
-        include: { sessions: { include: { exercises: true } } },
+        include: SESSIONS_WITH_ORDERED_EXERCISES,
       });
     });
 

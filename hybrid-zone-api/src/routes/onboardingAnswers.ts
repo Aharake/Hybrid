@@ -8,6 +8,7 @@ const bodySchema = z.object({
   age: z.number().int().nullable().optional(),
   weightKg: z.number().nullable().optional(),
   heightCm: z.number().nullable().optional(),
+  sex: z.enum(['male', 'female']).nullable().optional(),
   strengthExp: z.string().nullable().optional(),
   runningExp: z.string().nullable().optional(),
   strengthGoal: z.string().nullable().optional(),
