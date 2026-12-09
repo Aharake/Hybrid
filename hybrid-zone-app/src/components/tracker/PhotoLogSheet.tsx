@@ -12,7 +12,7 @@ import { useFoodStore } from '@/store/foodStore';
 import { MEAL_LABEL } from '@/engine/nutrition';
 
 // The person agrees once before any photo leaves the phone.
-const CONSENT_KEY = 'hyvo.photoLog.consent.v1';
+const CONSENT_KEY = 'hyvo.photoLog.consent.openai.v1';
 
 // Add food → Photo: take or pick a picture of a meal, check what was found, log it.
 export function PhotoLogSheet({ visible, onClose, onAdded }: { visible: boolean; onClose: () => void; onAdded: () => void }) {
@@ -106,7 +106,7 @@ export function PhotoLogSheet({ visible, onClose, onAdded }: { visible: boolean;
       {agreed === false ? (
         <View style={{ gap: 14 }}>
           <Text style={styles.body}>
-            To estimate your meal, Hyvo sends the photo to Anthropic, an AI company, which returns the foods and their calories. Hyvo doesn't keep the photo.
+            To estimate your meal, Hyvo sends the photo to OpenAI, an AI company, which returns the foods and their calories. Hyvo doesn't keep the photo.
           </Text>
           <Text style={styles.note}>The numbers are estimates and can be wrong, so check them before you add them.</Text>
           <PrimaryButton label="Allow and continue" onPress={agree} />
