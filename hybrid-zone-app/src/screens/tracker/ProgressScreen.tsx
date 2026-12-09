@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24, gap: 16 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },

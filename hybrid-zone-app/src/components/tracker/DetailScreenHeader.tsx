@@ -44,5 +44,5 @@ const styles = StyleSheet.create({
   // Clears the widest side (two icon buttons + their gap) on both edges, so
   // the title's own centered box is never pushed around by what's beside it.
   titleWrap: { position: 'absolute', left: 90, right: 90, top: 18, height: 34, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.medium, fontSize: 15, color: colors.text, textAlign: 'center' },
+  title: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text, textAlign: 'center' },
 });

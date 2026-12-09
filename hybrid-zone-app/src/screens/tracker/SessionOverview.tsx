@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,7 +10,9 @@ import { Sheet } from '@/components/tracker/Sheet';
 import { Swipeable } from 'react-native-gesture-handler';
 import { ExerciseInfoSheet } from '@/components/tracker/ExerciseInfoSheet';
 import { ArrangeExercisesSheet } from '@/components/tracker/ArrangeSheets';
-import { TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrInfoIcon, TrPlayIcon, TrTrashIcon } from '@/icons';
+import { TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrHistoryIcon, TrInfoIcon, TrPlayIcon, TrSlidersIcon, TrTrashIcon } from '@/icons';
+import { setProgress } from '@/engine/setProgress';
+import { DAY_LABELS, FULL_TO_DAY_LABEL } from '@/engine/calendar';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
 import { fmtClock } from '@/engine/trackerFormat';
 import { useTrackerStore, SessionExercise } from '@/store/trackerStore';
@@ -32,7 +34,6 @@ export function SessionOverview() {
     expandedExercises,
     startWorkout,
     cancelWorkout,
-    finishWorkout,
     toggleExpandExercise,
     updateSet,
     removeSet,
@@ -59,14 +60,15 @@ export function SessionOverview() {
     finishRestTimer,
   } = useTrackerStore();
 
-  const [finishing, setFinishing] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [restPickerOpen, setRestPickerOpen] = useState(false);
   const [infoName, setInfoName] = useState<string | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
-  const programPlan = useProgramInfo().plan;
+  const program = useProgramInfo();
+  const programPlan = program.plan;
+  const runSessions = useTrackerStore((s) => s.runSessions);
   const swipeRefs = useRef<Record<string, Swipeable | null>>({});
 
   const minimize = () => {
@@ -102,6 +104,17 @@ export function SessionOverview() {
       });
     });
     return latest;
+  }, [workoutLogs]);
+  // The heaviest weight ever saved for each exercise: beating it shows a PR badge.
+  const bestWeight = useMemo(() => {
+    const best: Record<string, number> = {};
+    workoutLogs.forEach((log) =>
+      log.sets.forEach((st) => {
+        const k = st.exerciseName.toLowerCase();
+        best[k] = Math.max(best[k] ?? 0, st.weight);
+      }),
+    );
+    return best;
   }, [workoutLogs]);
   const sess = sessions[activeSessionKey];
 
@@ -231,18 +244,7 @@ export function SessionOverview() {
     ]);
   };
 
-  const runFinish = async (includeUnchecked: boolean) => {
-    setFinishing(true);
-    const result = await finishWorkout({ includeUnchecked });
-    setFinishing(false);
-    if (!result.ok) {
-      Alert.alert(
-        "Couldn't save this workout",
-        (result.error ?? 'Check your connection and try again.') +
-          " Your workout is saved on this device and will upload automatically the next time you're online.",
-      );
-    }
-  };
+  const openFinish = (includeUnchecked: boolean) => navigation.navigate('FinishWorkout', { includeUnchecked });
 
   // Only checked-off sets are saved, so make sure that's what was meant.
   const handleFinish = () => {
@@ -256,8 +258,8 @@ export function SessionOverview() {
         'Only checked sets are saved to your workout.',
         [
           { text: 'Keep going', style: 'cancel' },
-          ...(checked > 0 ? [{ text: 'Skip them', onPress: () => runFinish(false) }] : []),
-          { text: 'Save them too', onPress: () => runFinish(true) },
+          ...(checked > 0 ? [{ text: 'Skip them', onPress: () => openFinish(false) }] : []),
+          { text: 'Save them too', onPress: () => openFinish(true) },
         ],
       );
       return;
@@ -269,13 +271,28 @@ export function SessionOverview() {
       ]);
       return;
     }
-    runFinish(false);
+    openFinish(false);
   };
 
   const restBusy = restTimer.status === 'running';
   const todayExercises = sess.exercises.filter((e) => !skippedExercises.includes(e.id));
-  const doneExercises = todayExercises.filter((e) => (sets[e.id] || []).length > 0 && (sets[e.id] || []).every((r) => r.done)).length;
-  const progressPct = todayExercises.length ? Math.round((doneExercises / todayExercises.length) * 100) : 0;
+  const isComplete = (id: string) => (sets[id] || []).length > 0 && (sets[id] || []).every((r) => r.done);
+  const doneExercises = todayExercises.filter((e) => isComplete(e.id)).length;
+  const { done: doneSets, total: totalSetCount } = setProgress(sess, sets, skippedExercises);
+  const progressPct = totalSetCount ? Math.round((doneSets / totalSetCount) * 100) : 0;
+
+  // The exercise being worked on (the open one, else the first still to do) and the one after it.
+  const current = todayExercises.find((e) => expandedExercises.includes(e.id) && !isComplete(e.id)) ?? todayExercises.find((e) => !isComplete(e.id));
+  const upNextId = workout.active && current
+    ? todayExercises.slice(todayExercises.indexOf(current) + 1).find((e) => !isComplete(e.id) && !expandedExercises.includes(e.id))?.id
+    : undefined;
+  const nextSetNum = current ? (sets[current.id] || []).filter((r) => r.done).length + 1 : 0;
+  const restPct = restTimer.duration ? Math.max(0, Math.min(100, (restTimer.remaining / restTimer.duration) * 100)) : 0;
+
+  // "Muscle gain · Week 3 · Day 3" above the title.
+  const trainingDays = DAY_LABELS.filter((d) => runSessions[d] || Object.values(sessions).some((s) => !s.paused && FULL_TO_DAY_LABEL[s.day] === d));
+  const dayNumber = trainingDays.indexOf(FULL_TO_DAY_LABEL[sess.day]) + 1;
+  const kicker = program.def ? [program.name, `Week ${program.week}`, ...(dayNumber > 0 ? [`Day ${dayNumber}`] : [])].join(' · ') : '';
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -293,8 +310,8 @@ export function SessionOverview() {
               <Text style={styles.topCaption}>WORKOUT</Text>
             </View>
             <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
-              <Pressable style={styles.finishBtn} onPress={handleFinish} disabled={finishing}>
-                {finishing ? <ActivityIndicator size="small" color={colors.bg} /> : <Text style={styles.finishBtnText}>Finish</Text>}
+              <Pressable style={styles.finishBtn} onPress={handleFinish} accessibilityRole="button">
+                <Text style={styles.finishBtnText}>Finish</Text>
               </Pressable>
             </View>
           </>
@@ -310,28 +327,43 @@ export function SessionOverview() {
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
           </View>
-          <Text style={styles.progressText}>
-            {doneExercises} of {todayExercises.length} exercises
-          </Text>
+          <View style={styles.progressRow}>
+            <Text style={styles.progressText}>
+              <Text style={styles.progressStrong}>{doneSets}</Text> of {totalSetCount} sets
+            </Text>
+            <Text style={styles.progressText}>
+              {doneExercises} of {todayExercises.length} exercises
+            </Text>
+          </View>
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, workout.active && restTimer.status !== 'idle' && { paddingBottom: 150 }]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <View>
+          {!!kicker && <Text style={styles.kicker}>{kicker.toUpperCase()}</Text>}
           <Pressable onPress={openRename} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Rename workout ${activeSessionKey}`}>
-            <Text style={styles.h1}>{activeSessionKey}</Text>
+            <Text style={styles.h1}>
+              {activeSessionKey} <Text style={styles.h1Sub}>· {sess.duration} min</Text>
+            </Text>
           </Pressable>
-          <Text style={styles.meta}>
-            {[...sess.muscleGroups.map((m) => m.name), `${sess.duration} min`, ...(workout.active ? [] : [`${sess.exercises.length} exercises`])].join(' · ')}
-          </Text>
+          {!workout.active && (
+            <Text style={styles.meta}>{[...sess.muscleGroups.map((m) => m.name), `${sess.exercises.length} exercises`].join(' · ')}</Text>
+          )}
           <View style={styles.chipRow}>
             {workout.active && (
               <Pressable style={styles.restChip} onPress={() => setRestPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose the rest time">
-                <Text style={styles.restChipText}>Rest {fmtClock(restTimer.duration)} after each set</Text>
+                <TrHistoryIcon size={14} color={colors.muted} />
+                <Text style={styles.restChipText}>Rest {fmtClock(restTimer.duration)}</Text>
               </Pressable>
             )}
             {sess.exercises.length > 1 && (
               <Pressable style={styles.restChip} onPress={() => setArrangeOpen(true)} accessibilityRole="button" accessibilityLabel="Reorder or skip exercises">
+                <TrSlidersIcon size={14} color={colors.muted} />
                 <Text style={styles.restChipText}>Arrange</Text>
               </Pressable>
             )}
@@ -373,6 +405,7 @@ export function SessionOverview() {
                   accessibilityHint="Hold for more options"
                 >
                   <View style={{ flex: 1, gap: 3 }}>
+                    {ex.id === upNextId && <Text style={styles.upNext}>UP NEXT</Text>}
                     <View style={styles.exNameRow}>
                       {complete && <TrCheckIcon size={15} color={colors.green} />}
                       <Text style={[styles.exName, isExpanded && styles.exNameOpen]} numberOfLines={1}>
@@ -382,22 +415,28 @@ export function SessionOverview() {
                         <TrInfoIcon size={16} color={colors.neutral500} />
                       </Pressable>
                     </View>
-                    {/* What the program asks for this week */}
+                    {/* What the program asks for this week, and the weight used last time */}
                     {(() => {
+                      if (skipped) return null;
                       const t = liftTarget(programPlan, activeSessionKey, ex.name);
-                      return t && !skipped ? (
+                      const lastKg = lastTime?.sets[0]?.weight ?? ex.previous;
+                      const line = [
+                        t ? `${t.sets} × ${t.reps}` : `${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`,
+                        ...(lastKg && !isExpanded ? [`last ${fmtWeightAuto(lastKg, unitSystem)}`] : []),
+                        ...(t?.note ? [t.note] : []),
+                      ].join(' · ');
+                      return (
                         <Text style={styles.exTarget} numberOfLines={2}>
-                          {t.sets} × {t.reps}
-                          {t.note ? ` · ${t.note}` : ''}
+                          {line}
                         </Text>
-                      ) : null;
+                      );
                     })()}
                   </View>
                   <View style={styles.cardHeadRight}>
                     {skipped ? (
                       <Text style={styles.exCount}>Off today · tap to turn on</Text>
                     ) : (
-                      <Text style={styles.exCount}>{isExpanded ? `${doneCount} of ${totalSets}` : `${doneCount}/${totalSets}`}</Text>
+                      <Text style={styles.exCount}>{isExpanded ? `${doneCount} of ${totalSets} sets` : `${doneCount}/${totalSets}`}</Text>
                     )}
                   </View>
                 </Pressable>
@@ -419,7 +458,9 @@ export function SessionOverview() {
                           const prevText = prev ? `${weightValueAuto(prev.weight, unitSystem)} × ${prev.reps}` : ex.previous ? fmtWeightAuto(ex.previous, unitSystem) : '—';
                           // The set you're on: the first one not checked off yet (or one just added).
                           const isCurrent = !row.done && (i === firstUndone || !!row.fresh);
-                          const valueColor = isCurrent ? colors.bg : row.done ? colors.neutral500 : row.touched ? colors.text : colors.neutral500;
+                          const valueColor = row.done ? colors.neutral500 : isCurrent || row.touched ? colors.text : colors.neutral500;
+                          const best = bestWeight[ex.name.toLowerCase()] ?? 0;
+                          const isPR = best > 0 && row.weight > best && row.reps > 0 && (row.done || !!row.touched);
                           return (
                             <Swipeable
                               key={i}
@@ -434,7 +475,7 @@ export function SessionOverview() {
                               rightThreshold={36}
                               overshootRight={false}
                             >
-                            <View style={styles.setRow}>
+                            <View style={[styles.setRow, row.done && styles.setRowDone]}>
                               <View style={styles.colSet}>
                                 <Text style={[styles.setNum, row.done && styles.setNumDone]}>{i + 1}</Text>
                               </View>
@@ -451,6 +492,11 @@ export function SessionOverview() {
                                   autoFocus={focusSetKey === `${ex.id}:${i}`}
                                   onFocused={clearFocusSet}
                                 />
+                                {isPR && (
+                                  <View style={styles.pr}>
+                                    <Text style={styles.prText}>PR</Text>
+                                  </View>
+                                )}
                               </View>
                               <View style={[styles.numBox, styles.colInput, row.done && styles.numBoxDone, isCurrent && styles.numBoxCurrent]}>
                                 <NumField
@@ -500,7 +546,7 @@ export function SessionOverview() {
             <Text style={styles.addExBtnText}>+ Add exercise</Text>
           </Pressable>
           {workout.active && (
-            <Pressable onPress={handleCancel} disabled={finishing} style={styles.discardBtn} hitSlop={6}>
+            <Pressable onPress={handleCancel} style={styles.discardBtn} hitSlop={6}>
               <Text style={styles.discardText}>Discard workout</Text>
             </Pressable>
           )}
@@ -516,28 +562,28 @@ export function SessionOverview() {
         </View>
       )}
 
-      {/* While a rest is counting down, a card floats in the middle of the screen. It starts by itself when you check off a set. */}
+      {/* While a rest is counting down it sits along the bottom. It starts by itself when you check off a set. */}
       {workout.active && restTimer.status !== 'idle' && (
-        <View style={styles.restFloat} pointerEvents="box-none">
-          <View style={styles.restCard}>
-            <Text style={styles.restCardLabel}>{restBusy ? 'RESTING' : 'PAUSED'}</Text>
-            <Text style={styles.restCardTime}>{fmtClock(restTimer.remaining)}</Text>
-            <View style={styles.restCardRow}>
+        <View style={styles.restPanel}>
+          <View style={styles.restTop}>
+            <Pressable onPress={restBusy ? pauseRestTimer : resumeRestTimer} accessibilityRole="button" accessibilityLabel={restBusy ? 'Pause the rest' : 'Resume the rest'}>
+              <Text style={styles.restPanelLabel}>{restBusy ? (current ? `REST · NEXT: SET ${nextSetNum}` : 'REST') : 'PAUSED · TAP TO RESUME'}</Text>
+              <Text style={styles.restPanelTime}>{fmtClock(restTimer.remaining)}</Text>
+            </Pressable>
+            <View style={styles.restButtons}>
               <Pressable style={styles.nudgeBtn} onPress={() => nudgeRestTimer(-15)} disabled={!restBusy} accessibilityLabel="15 seconds shorter">
-                <Text style={[styles.nudgeText, !restBusy && styles.nudgeOff]}>–15s</Text>
+                <Text style={[styles.nudgeText, !restBusy && styles.nudgeOff]}>−15s</Text>
               </Pressable>
               <Pressable style={styles.nudgeBtn} onPress={() => nudgeRestTimer(15)} disabled={!restBusy} accessibilityLabel="15 seconds longer">
                 <Text style={[styles.nudgeText, !restBusy && styles.nudgeOff]}>+15s</Text>
               </Pressable>
-            </View>
-            <View style={styles.restCardRow}>
-              <Pressable style={styles.ghostBtn} onPress={restBusy ? pauseRestTimer : resumeRestTimer}>
-                <Text style={styles.ghostBtnText}>{restBusy ? 'Pause' : 'Resume'}</Text>
-              </Pressable>
-              <Pressable style={styles.restBtn} onPress={finishRestTimer}>
-                <Text style={styles.restBtnText}>Skip</Text>
+              <Pressable style={styles.skipRest} onPress={finishRestTimer} accessibilityLabel="Skip the rest">
+                <Text style={styles.skipRestText}>Skip</Text>
               </Pressable>
             </View>
+          </View>
+          <View style={styles.restTrack}>
+            <View style={[styles.restFill, { width: `${restPct}%` }]} />
           </View>
         </View>
       )}
@@ -662,42 +708,59 @@ function NumField({
 }
 
 const styles = StyleSheet.create({
+  kicker: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, color: colors.muted, marginBottom: 6 },
+  h1Sub: { fontFamily: fonts.medium, fontSize: 17, letterSpacing: 0, color: colors.subtle },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  progressStrong: { fontFamily: fonts.semiBold, color: colors.text },
+  upNext: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: colors.green },
+  setRowDone: { backgroundColor: 'rgba(34,197,94,0.08)' },
+  pr: { position: 'absolute', top: -7, right: -4, height: 16, paddingHorizontal: 5, borderRadius: 8, backgroundColor: colors.green, justifyContent: 'center' },
+  prText: { fontFamily: fonts.bold, fontSize: 9, color: colors.bg },
+  restPanel: { position: 'absolute', left: 16, right: 16, bottom: 24, borderRadius: 24, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.line, paddingVertical: 14, paddingHorizontal: 16, gap: 10, shadowColor: '#000', shadowOpacity: 0.7, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: 12 },
+  restTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  restPanelLabel: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.4, color: colors.muted },
+  restPanelTime: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: colors.text, fontVariant: ['tabular-nums'] },
+  restButtons: { flexDirection: 'row', gap: 8 },
+  skipRest: { height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
+  skipRestText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.onLight },
+  restTrack: { height: 4, borderRadius: 2, backgroundColor: '#2c2c30', overflow: 'hidden' },
+  restFill: { height: 4, borderRadius: 2, backgroundColor: colors.green },
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   topSide: { flex: 1, alignItems: 'flex-start' },
   topCenter: { alignItems: 'center', gap: 3 },
-  elapsed: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text, fontVariant: ['tabular-nums'] },
+  elapsed: { fontFamily: fonts.bold, fontSize: 20, color: colors.text, fontVariant: ['tabular-nums'] },
   topCaption: { fontFamily: fonts.medium, fontSize: 11, letterSpacing: 1.6, color: colors.neutral500 },
-  finishBtn: { backgroundColor: colors.text, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 22, minWidth: 82, alignItems: 'center' },
-  finishBtnText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.bg },
-  iconBtnRound: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.neutral200, alignItems: 'center', justifyContent: 'center' },
+  finishBtn: { height: 40, paddingHorizontal: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  finishBtnText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  iconBtnRound: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24, gap: 22 },
-  h1: { fontFamily: fonts.bold, fontSize: 38, letterSpacing: -0.6, color: colors.text, lineHeight: 42 },
+  h1: { fontFamily: fonts.bold, fontSize: 34, letterSpacing: -1, color: colors.text, lineHeight: 37 },
   meta: { fontSize: 14, color: colors.neutral500, marginTop: 6, fontFamily: fonts.regular },
   tags: { fontSize: 14, color: colors.strength, marginTop: 4, fontFamily: fonts.medium },
   renameInput: { width: '100%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 16, color: colors.text, fontFamily: fonts.medium },
   renameError: { fontSize: 12.5, color: colors.red, fontFamily: fonts.regular },
   renameSave: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 15 },
   renameSaveText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.bg },
-  card: { backgroundColor: '#141416', borderRadius: 26, overflow: 'hidden' },
-  cardOpen: { backgroundColor: '#1c1c1f' },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 24, overflow: 'hidden' },
+  cardOpen: { backgroundColor: colors.card },
   cardDone: { opacity: 0.6 },
   progressWrap: { paddingHorizontal: 20, paddingTop: 10, gap: 6 },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: '#1c1c1f', overflow: 'hidden' },
-  progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.text },
-  progressText: { fontSize: 11.5, color: colors.neutral500, fontFamily: fonts.regular },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 20, paddingHorizontal: 22, gap: 12 },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.green },
+  progressText: { fontSize: 12, color: colors.muted, fontFamily: fonts.regular },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   cardHeadRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   exNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exTarget: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.subtle },
   infoBtn: { padding: 2 },
-  exName: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 17, color: colors.text },
-  exNameOpen: { fontFamily: fonts.semiBold },
-  exCount: { fontSize: 15, color: colors.neutral500, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
+  exName: { flexShrink: 1, fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  exNameOpen: { fontFamily: fonts.bold, fontSize: 18 },
+  exCount: { fontSize: 13, color: colors.muted, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#2c2c31' },
   dotDone: { backgroundColor: colors.green },
-  cardBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
+  cardBody: { paddingHorizontal: 10, paddingBottom: 10, gap: 6 },
   lastTimeBox: { gap: 4, paddingVertical: 4, paddingHorizontal: 8 },
   lastTimeLabel: { fontSize: 10.5, letterSpacing: 0.6, color: colors.neutral500, fontFamily: fonts.semiBold },
   lastTimeText: { fontSize: 13.5, lineHeight: 20, color: colors.text, fontFamily: fonts.medium },
@@ -706,22 +769,22 @@ const styles = StyleSheet.create({
   colPrev: { flex: 1.2, textAlign: 'center' },
   colInput: { flex: 1 },
   colCheck: { width: 44 },
-  setHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
+  setHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2, paddingHorizontal: 6 },
   setHeadText: { fontSize: 11, letterSpacing: 0.8, color: colors.neutral500, fontFamily: fonts.medium, textAlign: 'center' },
-  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 14 },
   setNum: { fontFamily: fonts.medium, fontSize: 16, color: colors.neutral500 },
   setNumDone: { color: colors.text },
   setPrev: { fontSize: 15, color: colors.neutral500, fontFamily: fonts.regular },
-  numBox: { height: 48, borderRadius: 14, backgroundColor: '#26262a', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
-  numBoxDone: { backgroundColor: '#26262a' },
-  numBoxCurrent: { backgroundColor: '#ededef', borderColor: '#ededef' },
+  numBox: { height: 44, borderRadius: 12, backgroundColor: '#2c2c30', justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
+  numBoxDone: { backgroundColor: 'transparent' },
+  numBoxCurrent: { borderColor: colors.text },
   numInput: { textAlign: 'center', fontFamily: fonts.semiBold, fontSize: 18, padding: 0, width: '100%' },
   setCheck: { height: 44, width: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#3a3a3f', alignItems: 'center', justifyContent: 'center' },
   setCheckDone: { backgroundColor: colors.green, borderColor: colors.green },
   noSets: { fontSize: 12.5, color: colors.neutral500, paddingVertical: 4, paddingHorizontal: 8, fontFamily: fonts.regular },
   addSetBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
   addSetText: { fontSize: 14.5, color: colors.neutral500, fontFamily: fonts.medium },
-  addExBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 28, borderRadius: 26, borderWidth: 1.5, borderColor: '#2a2a2e', borderStyle: 'dashed' },
+  addExBtn: { alignItems: 'center', justifyContent: 'center', paddingVertical: 18, borderRadius: 20, borderWidth: 1.5, borderColor: '#2a2a2e', borderStyle: 'dashed' },
   addExBtnText: { fontSize: 16, color: colors.neutral500, fontFamily: fonts.medium },
   discardBtn: { alignItems: 'center', paddingVertical: 10 },
   discardText: { fontSize: 15, color: colors.red, fontFamily: fonts.medium },
@@ -729,15 +792,15 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swipeDeleteEx: { width: 92, marginLeft: 10, borderRadius: 26, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', gap: 4 },
   swipeDeleteExText: { fontFamily: fonts.medium, fontSize: 12, color: '#ededef' },
-  restChip: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: '#141416', borderWidth: 1, borderColor: '#242428', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
-  restChipText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.accent200 },
+  restChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
+  restChipText: { fontFamily: fonts.medium, fontSize: 13, color: colors.text },
   restFloat: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 25 },
   restCard: { width: 250, backgroundColor: '#141416', borderWidth: 1, borderColor: 'rgba(34,197,94,0.38)', borderRadius: 28, paddingVertical: 22, paddingHorizontal: 18, alignItems: 'center', gap: 12, shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   restCardLabel: { fontFamily: fonts.medium, fontSize: 11, letterSpacing: 1.6, color: colors.neutral500 },
   restCardTime: { fontFamily: fonts.semiBold, fontSize: 54, color: colors.text, fontVariant: ['tabular-nums'], lineHeight: 60 },
   restCardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nudgeBtn: { backgroundColor: colors.neutral200, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 18 },
-  nudgeText: { fontFamily: fonts.semiBold, fontSize: 13.5, color: colors.text },
+  nudgeBtn: { height: 38, paddingHorizontal: 12, borderRadius: 19, backgroundColor: '#2c2c30', alignItems: 'center', justifyContent: 'center' },
+  nudgeText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
   nudgeOff: { color: colors.neutral500 },
   ghostBtn: { borderRadius: 999, borderWidth: 1, borderColor: '#2a2a2e', paddingVertical: 14, paddingHorizontal: 20 },
   ghostWide: { alignItems: 'center', borderRadius: 999, borderWidth: 1, borderColor: '#2a2a2e', paddingVertical: 14 },

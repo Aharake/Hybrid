@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Glow } from '@/components/tracker/Glow';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sheet } from '@/components/tracker/Sheet';
+import { PhotoLogSheet } from '@/components/tracker/PhotoLogSheet';
 import { PrimaryButton, card } from '@/components/tracker/v2';
 import { TrChevDownIcon, TrPlusIcon, StarIcon, XIcon, TrCheckIcon, BoltIcon, SearchGlassIcon, TrBarcodeIcon } from '@/icons';
 import { MacroChip } from '@/components/tracker/MacroBits';
@@ -25,7 +27,7 @@ const LIBRARY = ['Recent', 'Favourites', 'My meals', 'Recipes'] as const;
 const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 // Add food: search every database at once, or pick from Recent / Favourites / My foods,
-// scan a barcode, or quick-add just the calories.
+// scan a barcode, log from a photo, or quick-add just the calories.
 export function AddFoodScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { meal, setMeal, setSelected, recentFoods, saved, addEntry, addCustomFood, saveComposite, removeSaved, ensure } = useFoodStore();
@@ -36,6 +38,7 @@ export function AddFoodScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [composeKind, setComposeKind] = useState<'meal' | 'recipe' | null>(null);
   const [focused, setFocused] = useState(false);
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -146,6 +149,18 @@ export function AddFoodScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {results === null ? (
           <>
+            <Pressable style={styles.photoCard} onPress={() => setPhotoOpen(true)} accessibilityRole="button">
+              <View style={styles.photoIco}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.onLight} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                  <Circle cx={12} cy={13} r={3.5} />
+                </Svg>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.quickTitle}>Take a photo of your meal</Text>
+                <Text style={styles.quickSub}>AI estimates the calories and macros</Text>
+              </View>
+            </Pressable>
             <View style={styles.quickRow}>
               <Pressable style={[card, styles.quick]} onPress={() => navigation.navigate('BarcodeScan')}>
                 <View style={styles.quickIco}>
@@ -267,6 +282,14 @@ export function AddFoodScreen() {
           addEntry({ meal, name, brand: null, amount: '1 serving', grams: null, kcal, protein: p, carbs: c, fat: f, source: 'quick', sourceId: null });
           if (save) addCustomFood(item);
           setQuickOpen(false);
+          navigation.goBack();
+        }}
+      />
+      <PhotoLogSheet
+        visible={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+        onAdded={() => {
+          setPhotoOpen(false);
           navigation.goBack();
         }}
       />
@@ -487,6 +510,8 @@ function QuickAddSheet({ visible, onClose, onAdd }: { visible: boolean; onClose:
 }
 
 const styles = StyleSheet.create({
+  photoCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  photoIco: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },

@@ -24,7 +24,7 @@ export function RunProgramCard({ info, unitSystem, onOpen, onChange }: { info: R
       </View>
       <View style={styles.main}>
         <View style={styles.badge}>
-          <NavRunIcon size={22} color={BLUE} />
+          <NavRunIcon size={24} color={BLUE} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>
@@ -48,15 +48,16 @@ export function RunProgramCard({ info, unitSystem, onOpen, onChange }: { info: R
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 26, padding: 16, gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  // Same size as the program card on Lift.
+  card: { borderRadius: 28, padding: 18, gap: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   overline: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.muted },
-  changeBtn: { height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: colors.raised, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  changeText: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.text },
-  main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: { width: 46, height: 46, borderRadius: 23, backgroundColor: `${BLUE}29`, alignItems: 'center', justifyContent: 'center' },
-  name: { fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.44, color: colors.text },
-  meta: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: 2 },
+  changeBtn: { height: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.raised, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  changeText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
+  main: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  badge: { width: 54, height: 54, borderRadius: 27, backgroundColor: `${BLUE}29`, alignItems: 'center', justifyContent: 'center' },
+  name: { fontFamily: fonts.bold, fontSize: 25, letterSpacing: -0.6, color: colors.text },
+  meta: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted, marginTop: 3 },
   bars: { flexDirection: 'row', gap: 3 },
   bar: { flex: 1, height: 6, borderRadius: 3 },
 });

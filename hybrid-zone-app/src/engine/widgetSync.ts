@@ -1,11 +1,13 @@
 // Feeds the iPhone home-screen widgets (targets/widgets): a small JSON snapshot in the
 // shared App Group, refreshed whenever workouts, runs, food or Health data change.
 import { AppState, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { useTrackerStore, activeSessions, activeRuns } from '@/store/trackerStore';
 import { useFoodStore } from '@/store/foodStore';
 import { useHealthStore } from '@/store/healthStore';
 import { dayKey, startOfDay, startOfWeekMonday } from './dates';
 import { DEFAULT_WATER_ML } from './nutrition';
+import { FULL_TO_DAY_LABEL, getTodayShort } from './calendar';
 
 const APP_GROUP = 'group.com.aleveatelier.hyvo';
 const DAY = 86_400_000;
@@ -29,6 +31,24 @@ function extensionStorage(): StorageClass | null {
     return require('@bacons/apple-targets').ExtensionStorage as StorageClass;
   } catch {
     return null;
+  }
+}
+
+// Days in a row the app has been opened, for the Streak widget.
+const STREAK_KEY = 'hyvo.openStreak.v1';
+let streak = { count: 0, day: 0 };
+
+async function countToday(): Promise<void> {
+  const today = startOfDay(Date.now());
+  if (streak.day === today) return;
+  try {
+    const saved = JSON.parse((await SecureStore.getItemAsync(STREAK_KEY)) ?? 'null') as typeof streak | null;
+    const gap = saved ? Math.round((today - saved.day) / DAY) : null;
+    streak = { count: saved && gap === 0 ? saved.count : saved && gap === 1 ? saved.count + 1 : 1, day: today };
+    await SecureStore.setItemAsync(STREAK_KEY, JSON.stringify(streak));
+    schedule();
+  } catch {
+    // the streak is only for the widget
   }
 }
 
@@ -69,8 +89,32 @@ function snapshot() {
     return { l: Math.round(kg / 100) / 10, r: Math.round(km * 10) / 10 };
   });
 
+  // This week against last week, for the Snapshot widget.
+  const totalsBetween = (from: number, to: number) => {
+    const logs = t.workoutLogs.filter((l) => l.date >= from && l.date < to);
+    const runs = acts.filter((a) => a.type === 'running' && a.date >= from && a.date < to);
+    const minutes = logs.reduce((n, l) => n + (l.durationSec ?? 0) / 60, 0) + runs.reduce((n, a) => n + (a.runStats?.duration ?? 0), 0);
+    return {
+      sessions: acts.filter((a) => a.date >= from && a.date < to).length,
+      minutes: Math.round(minutes),
+      kg: Math.round(logs.reduce((n, l) => n + l.sets.reduce((m, x) => m + x.weight * x.reps, 0), 0)),
+      km: Math.round(runs.reduce((n, a) => n + (a.runStats?.distance ?? 0), 0) * 10) / 10,
+      lifts: logs.length,
+      runs: runs.length,
+    };
+  };
+
+  // What's planned today, for the Quick start widget.
+  const todayLabel = getTodayShort();
+  const lifts = activeSessions(t.sessions);
+  const liftToday = Object.keys(lifts).find((k) => FULL_TO_DAY_LABEL[lifts[k].day] === todayLabel);
+  const runToday = activeRuns(t.runSessions)[todayLabel];
+
   return {
     v: 1,
+    compare: { now: totalsBetween(monday, now + DAY), before: totalsBetween(monday - 7 * DAY, monday) },
+    streak: { count: streak.count, day: Math.round(streak.day / 1000) },
+    today: { title: liftToday ?? runToday?.type ?? 'Rest day', kind: liftToday ? 'lift' : runToday ? 'run' : 'rest' },
     last7,
     active7: last7.filter((x) => x.l + x.r > 0).length,
     lifts7: last7.reduce((n, x) => n + x.l, 0),
@@ -145,6 +189,7 @@ export function startWidgetSync(): void {
   // The account is usually loaded before this runs, so push a first snapshot right away
   // instead of waiting for the next store change.
   schedule();
+  countToday();
   useTrackerStore.subscribe((s, p) => {
     if (s.activities !== p.activities || s.sessions !== p.sessions || s.runSessions !== p.runSessions || s.accountLoaded !== p.accountLoaded) schedule();
   });
@@ -157,6 +202,7 @@ export function startWidgetSync(): void {
   AppState.addEventListener('change', (st) => {
     if (st === 'background') writeNow();
     if (st === 'active') {
+      countToday();
       useFoodStore.getState().ensure().catch(() => {});
       schedule();
     }

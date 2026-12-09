@@ -20,6 +20,8 @@ import { useHealthStore } from '@/store/healthStore';
 import { useTrackerStore } from '@/store/trackerStore';
 import { startOfflineSync } from '@/engine/offlineSync';
 import { startLiveWorkout } from '@/engine/liveWorkout';
+import { startReminders } from '@/engine/reminders';
+import { flushDeepLink, navigationRef, startDeepLinks } from '@/engine/deepLinks';
 import { startWidgetSync } from '@/engine/widgetSync';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -48,6 +50,8 @@ export default function App() {
     startOfflineSync();
     startLiveWorkout();
     startWidgetSync();
+    startReminders();
+    startDeepLinks();
   }, []);
 
   // If the app opened while offline (signed in, but the account couldn't be
@@ -79,7 +83,7 @@ export default function App() {
       <SafeAreaProvider>
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
           {phase !== 'checking' && (
-            <NavigationContainer>
+            <NavigationContainer ref={navigationRef} onReady={flushDeepLink}>
               <StatusBar style="light" />
               {phase === 'authenticated' && (!subsConfigured || isPro ? <TrackerNavigator /> : subsChecked ? <SubscriptionGate /> : <View style={{ flex: 1, backgroundColor: colors.bg }} />)}
               {phase === 'onboarding' && <OnboardingNavigator />}

@@ -1,13 +1,16 @@
-import { Vibration } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 // "Rest over" feedback for the workout rest timer.
 //
-// - In the app: the phone vibrates the moment the countdown reaches zero.
-// - Phone locked or app in the background: JavaScript isn't running, so a local
-//   notification (scheduled for the exact end time when the timer starts) makes
-//   the phone buzz instead. It only works if notifications are allowed; the
-//   first rest timer asks once through the normal system prompt.
+// - A local notification, scheduled for the exact end time when the timer starts,
+//   plays the beep — with the app open, in the background or with the phone locked.
+//   It only works if notifications are allowed; the first rest timer asks once
+//   through the normal system prompt.
+// - With the app open the phone also vibrates as the countdown reaches zero.
+
+export const REST_SOUND = 'rest_beep.wav'; // bundled by the expo-notifications plugin (app.json)
+const CHANNEL = 'rest-timer';
 
 let scheduledId: string | null = null;
 
@@ -36,9 +39,12 @@ export async function scheduleRestOver(seconds: number): Promise<void> {
       perm = await Notifications.requestPermissionsAsync();
     }
     if (!perm.granted) return;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Rest timer', importance: Notifications.AndroidImportance.HIGH, sound: REST_SOUND });
+    }
     scheduledId = await Notifications.scheduleNotificationAsync({
-      content: { title: 'Rest over', body: 'Time for your next set.', sound: true },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)) },
+      content: { title: 'Rest over', body: 'Time for your next set.', sound: REST_SOUND, data: { rest: true } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(seconds)), channelId: CHANNEL },
     });
   } catch {
     // no notification support here — the in-app buzz still works

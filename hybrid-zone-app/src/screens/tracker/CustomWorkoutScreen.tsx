@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,12 +47,16 @@ export function CustomWorkoutScreen() {
     setExercises((prev) => prev.filter((e) => e.name !== exName));
   };
 
-  const canCreate = name.trim().length > 0 && exercises.length > 0;
-
+  // Name and exercises are both optional: with nothing picked it starts a blank workout
+  // straight away and exercises are added as you go.
   const handleCreate = () => {
-    if (!canCreate) return;
-    const key = createCustomSession(name, exercises);
+    if (useTrackerStore.getState().workout.active) {
+      Alert.alert('Finish your workout first', 'You can start a new one once the workout in progress is saved or discarded.');
+      return;
+    }
+    const key = createCustomSession(name.trim() || 'Workout', exercises);
     setActiveSessionKey(key);
+    if (exercises.length === 0) useTrackerStore.getState().startWorkout();
     navigation.replace('SessionOverview');
   };
 
@@ -71,7 +75,7 @@ export function CustomWorkoutScreen() {
           <Text style={typography.kicker}>Workout Name</Text>
           <TextInput
             style={styles.nameInput}
-            placeholder="e.g. Arm Day"
+            placeholder="e.g. Arm Day (optional)"
             placeholderTextColor={colors.neutral500}
             value={name}
             onChangeText={setName}
@@ -126,8 +130,8 @@ export function CustomWorkoutScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Pressable style={[styles.createBtn, !canCreate && styles.createBtnDisabled]} onPress={handleCreate} disabled={!canCreate}>
-          <Text style={styles.createBtnText}>Create Workout</Text>
+        <Pressable style={styles.createBtn} onPress={handleCreate} accessibilityRole="button">
+          <Text style={styles.createBtnText}>{exercises.length === 0 ? 'Start empty workout' : 'Create workout'}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -138,7 +142,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24, gap: 22 },
   nameInput: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16, fontSize: 15, color: colors.text, fontFamily: fonts.medium },
   exRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 16 },

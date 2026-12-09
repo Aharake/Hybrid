@@ -5,6 +5,7 @@
 import { AppState } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Network from 'expo-network';
+import { setActiveWorkoutUser, startActiveWorkoutSaver } from '@/engine/activeWorkout';
 import { useTrackerStore, type OfflineTrackerData, type TrackerStore } from '@/store/trackerStore';
 
 export interface CachedUser {
@@ -78,9 +79,11 @@ export function setOfflineUser(next: CachedUser | null): void {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     clearOfflineCache();
+    setActiveWorkoutUser(null);
     return;
   }
   user = { id: next.id, email: next.email, name: next.name ?? null, image: next.image ?? null };
+  setActiveWorkoutUser(next.id); // brings back a workout left running when the app was closed
   scheduleSave();
 }
 
@@ -131,6 +134,7 @@ let started = false;
 export function startOfflineSync(): void {
   if (started) return;
   started = true;
+  startActiveWorkoutSaver();
   useTrackerStore.subscribe((s, prev) => {
     if (s.restTimer.duration !== prev.restTimer.duration || WATCHED.some((k) => s[k] !== prev[k])) scheduleSave();
   });

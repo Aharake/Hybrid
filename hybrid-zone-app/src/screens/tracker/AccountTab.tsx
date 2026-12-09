@@ -11,6 +11,7 @@ import { UnitPickerSheet } from '@/components/tracker/UnitPickerSheet';
 import { RunDefaultsPickerSheet } from '@/components/tracker/RunDefaultsPickerSheet';
 import { RestTimerPickerSheet } from '@/components/tracker/RestTimerPickerSheet';
 import { Sheet } from '@/components/tracker/Sheet';
+import { REMINDER_HOURS, reminderLabel, useReminderStore } from '@/engine/reminders';
 import { AchievementBadge } from '@/components/tracker/AchievementBadge';
 import { MiniActivityCalendar } from '@/components/tracker/MiniActivityCalendar';
 import { MiniRing } from '@/components/tracker/MiniRing';
@@ -68,6 +69,20 @@ export function AccountTab() {
   } = useTrackerStore();
 
   const [pushGranted, setPushGranted] = useState<boolean | null>(null);
+  const { hour: reminderHour, setHour: setReminderHour } = useReminderStore();
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const pickReminder = async (hour: number | null) => {
+    const ok = await setReminderHour(hour);
+    setReminderOpen(false);
+    if (ok) {
+      if (hour !== null) setPushGranted(true);
+      return;
+    }
+    Alert.alert('Notifications are off', 'Allow notifications for Hyvo in Settings to get reminders.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => Linking.openSettings() },
+    ]);
+  };
   useEffect(() => {
     Notifications.getPermissionsAsync().then((s) => setPushGranted(s.granted));
   }, []);
@@ -352,6 +367,7 @@ export function AccountTab() {
               value={pushGranted === null ? undefined : pushGranted ? 'On' : 'Off'}
               onPress={handlePushNotifications}
             />
+            <SettingsRow icon={TrBellIcon} label="Workout Reminders" value={reminderLabel(reminderHour)} onPress={() => setReminderOpen(true)} />
             <SettingsRow icon={TrSlidersIcon} label="Units of Measure" value={unitSystem === 'imperial' ? 'Imperial' : 'Metric'} onPress={openUnitPicker} />
             <SettingsRow icon={TrRunSmallIcon} label="Run Defaults" onPress={openRunDefaultsPicker} />
             <SettingsRow icon={TrSlidersIcon} label="Rest Timer Default" value={`${restTimer.duration}s`} onPress={openRestTimerPicker} />
@@ -372,6 +388,21 @@ export function AccountTab() {
       <UnitPickerSheet />
       <RunDefaultsPickerSheet />
       <RestTimerPickerSheet />
+      {reminderOpen && (
+        <Sheet visible onClose={() => setReminderOpen(false)} title="Workout reminders" zIndex={60}>
+          <Text style={styles.reminderNote}>A reminder on each day you have a lift or a run planned.</Text>
+          <View style={styles.reminderRow}>
+            {[null, ...REMINDER_HOURS].map((h) => {
+              const on = reminderHour === h;
+              return (
+                <Pressable key={String(h)} style={[styles.reminderChip, on && styles.reminderChipOn]} onPress={() => pickReminder(h)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                  <Text style={[styles.reminderText, on && styles.reminderTextOn]}>{reminderLabel(h)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Sheet>
+      )}
       {nameSheetOpen && (
         <Sheet visible onClose={() => setNameSheetOpen(false)} title="Your name" zIndex={60}>
           <TextInput
@@ -450,6 +481,12 @@ function SettingsRow({
 }
 
 const styles = StyleSheet.create({
+  reminderNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted },
+  reminderRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  reminderChip: { paddingVertical: 11, paddingHorizontal: 18, borderRadius: 999, backgroundColor: colors.raised },
+  reminderChipOn: { backgroundColor: colors.text },
+  reminderText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
+  reminderTextOn: { color: colors.bg },
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
   profileKicker: { textAlign: 'center', fontSize: 12.5, fontFamily: fonts.semiBold, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.neutral500, marginBottom: -6 },

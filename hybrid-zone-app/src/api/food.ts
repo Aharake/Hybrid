@@ -54,6 +54,15 @@ export interface SavedFoodRow {
 export const searchFoods = (q: string, filter: 'all' | FoodKind) =>
   apiFetchJson<{ items: FoodItem[]; sources: string[] }>(`/api/foods/search?q=${encodeURIComponent(q)}&filter=${filter}`, { method: 'GET' });
 
+export interface PhotoFood extends Macros {
+  name: string;
+  amount: string;
+  grams: number;
+}
+
+// The foods found in a photo of a meal (base64 JPEG).
+export const readMealPhoto = (image: string) => apiFetchJson<{ foods: PhotoFood[] }>('/api/foods/photo', { method: 'POST', body: JSON.stringify({ image }) });
+
 export const lookupBarcode = (code: string) => apiFetchJson<FoodItem>(`/api/foods/barcode/${encodeURIComponent(code)}`, { method: 'GET' });
 
 export const getFoodDay = (day: string) => apiFetchJson<{ logs: FoodLogEntry[]; waterMl: number }>(`/api/food-logs?day=${day}`, { method: 'GET' });

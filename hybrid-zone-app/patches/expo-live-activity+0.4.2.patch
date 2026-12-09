@@ -1,0 +1,139 @@
+diff --git a/node_modules/expo-live-activity/ios-files/LiveActivityView.swift b/node_modules/expo-live-activity/ios-files/LiveActivityView.swift
+index 1a00e92..ce02b63 100644
+--- a/node_modules/expo-live-activity/ios-files/LiveActivityView.swift
++++ b/node_modules/expo-live-activity/ios-files/LiveActivityView.swift
+@@ -34,6 +34,98 @@ import WidgetKit
+     #endif
+   }
+ 
++  // Hyvo: the app packs what its lock screen card needs into the subtitle, split by the
++  // unit-separator character: kind, workout name, start time (ms), detail, sets done, sets total.
++  struct HyvoCard {
++    let kind: String
++    let name: String
++    let startedAt: Double
++    let line: String
++    let done: Int
++    let total: Int
++
++    init?(_ raw: String?) {
++      guard let parts = raw?.components(separatedBy: "\u{1F}"), parts.count == 6 else { return nil }
++      kind = parts[0]
++      name = parts[1]
++      startedAt = Double(parts[2]) ?? 0
++      line = parts[3]
++      done = Int(parts[4]) ?? 0
++      total = Int(parts[5]) ?? 0
++    }
++  }
++
++  struct HyvoCardView: View {
++    let card: HyvoCard
++    let title: String
++    let restEnd: Double?
++    let progress: Double?
++    let tint: Color
++    let imageName: String?
++
++    private let muted = Color.white.opacity(0.55)
++
++    var body: some View {
++      VStack(alignment: .leading, spacing: 12) {
++        HStack(spacing: 8) {
++          if let imageName {
++            Image.dynamic(assetNameOrPath: imageName).resizable().scaledToFit().frame(width: 20, height: 22)
++          }
++          Text(card.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.white.opacity(0.8)).lineLimit(1)
++          Spacer(minLength: 8)
++          if card.startedAt > 0 {
++            Text(Date(timeIntervalSince1970: card.startedAt / 1000), style: .timer)
++              .font(.system(size: 13, weight: .semibold))
++              .monospacedDigit()
++              .multilineTextAlignment(.trailing)
++              .frame(width: 72, alignment: .trailing)
++              .foregroundStyle(muted)
++          }
++        }
++
++        if let restEnd {
++          HStack(alignment: .bottom) {
++            VStack(alignment: .leading, spacing: 0) {
++              Text("REST").font(.system(size: 11, weight: .bold)).tracking(1.4).foregroundStyle(tint)
++              Text(timerInterval: Date.toTimerInterval(miliseconds: restEnd), countsDown: true)
++                .font(.system(size: 40, weight: .bold))
++                .monospacedDigit()
++                .foregroundStyle(.white)
++                .frame(width: 120, alignment: .leading)
++            }
++            Spacer(minLength: 8)
++            VStack(alignment: .trailing, spacing: 2) {
++              Text("Up next").font(.system(size: 12)).foregroundStyle(muted)
++              Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
++              Text(card.line).font(.system(size: 12)).foregroundStyle(muted).lineLimit(1)
++            }
++          }
++          ProgressView(timerInterval: Date.toTimerInterval(miliseconds: restEnd), label: { EmptyView() }, currentValueLabel: { EmptyView() })
++            .tint(tint)
++        } else {
++          HStack(spacing: 12) {
++            Image(systemName: card.kind == "run" ? "figure.run" : "dumbbell.fill")
++              .font(.system(size: 18, weight: .semibold))
++              .foregroundStyle(tint)
++              .frame(width: 44, height: 44)
++              .background(Circle().fill(tint.opacity(0.16)))
++            VStack(alignment: .leading, spacing: 1) {
++              Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(.white).lineLimit(1)
++              Text(card.line).font(.system(size: 13)).foregroundStyle(muted).lineLimit(1)
++            }
++          }
++          if let progress {
++            ProgressView(value: progress).tint(tint)
++          }
++          if card.total > 0 {
++            Text("\(card.done) of \(card.total) sets").font(.system(size: 12)).foregroundStyle(muted)
++          }
++        }
++      }
++      .padding(16)
++    }
++  }
++
+   struct LiveActivityView: View {
+     let contentState: LiveActivityAttributes.ContentState
+     let attributes: LiveActivityAttributes
+@@ -151,6 +243,22 @@ import WidgetKit
+     }
+ 
+     var body: some View {
++      if let card = HyvoCard(contentState.subtitle) {
++        HyvoCardView(
++          card: card,
++          title: contentState.title,
++          restEnd: contentState.timerEndDateInMilliseconds,
++          progress: contentState.progress,
++          tint: progressViewTint ?? .green,
++          imageName: contentState.imageName
++        )
++      } else {
++        standardBody
++      }
++    }
++
++    @ViewBuilder
++    var standardBody: some View {
+       let defaultPadding = 24
+ 
+       let top = CGFloat(
+diff --git a/node_modules/expo-live-activity/ios-files/LiveActivityWidget.swift b/node_modules/expo-live-activity/ios-files/LiveActivityWidget.swift
+index 24cd8c5..67a3097 100644
+--- a/node_modules/expo-live-activity/ios-files/LiveActivityWidget.swift
++++ b/node_modules/expo-live-activity/ios-files/LiveActivityWidget.swift
+@@ -130,7 +130,7 @@ struct LiveActivityWidget: Widget {
+         .font(.title2)
+         .foregroundStyle(.white)
+         .fontWeight(.semibold)
+-      if let subtitle {
++      if let subtitle = HyvoCard(subtitle)?.line ?? subtitle {
+         Text(subtitle)
+           .font(.title3)
+           .minimumScaleFactor(0.8)

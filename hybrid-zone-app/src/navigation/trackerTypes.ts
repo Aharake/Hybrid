@@ -6,6 +6,7 @@ export type TrackerStackParamList = {
   HomeTab: undefined;
   StrengthTab: undefined;
   SessionOverview: undefined;
+  FinishWorkout: { includeUnchecked: boolean };
   ExerciseDetail: undefined;
   RunningTab: undefined;
   ViewAllOverview: undefined;

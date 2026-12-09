@@ -184,10 +184,10 @@ export function FoodTab() {
         {/* Tracked foods */}
         <View style={styles.trackedHead}>
           <Overline>Tracked foods</Overline>
-          <SecondaryButton label="Add food" icon={<TrPlusIcon size={13} color={colors.text} />} onPress={() => navigation.navigate('AddFood')} />
+          <SecondaryButton light label="Log food" icon={<TrPlusIcon size={14} color={colors.onLight} />} onPress={() => navigation.navigate('AddFood')} />
         </View>
         {logs.length === 0 ? (
-          <Text style={styles.empty}>{isToday ? 'Nothing logged yet today. Tap Add food to start.' : 'Nothing logged on this day.'}</Text>
+          <Text style={styles.empty}>{isToday ? 'Nothing logged yet today. Tap Log food to start.' : 'Nothing logged on this day.'}</Text>
         ) : (
           <View style={{ gap: 18 }}>
             {MEAL_ORDER.map((meal) => ({ meal, items: logs.filter((x) => x.meal === meal).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }))

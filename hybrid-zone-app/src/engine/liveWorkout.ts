@@ -21,6 +21,7 @@ interface LiveState {
   subtitle: string;
   progress?: number; // 0..1
   endsAt?: number; // a countdown (rest) instead of a progress bar
+  card?: { title: string; name: string; startedAt: number; line: string; done: number; total: number }; // the iPhone lock screen layout
 }
 
 const ANDROID_ID = 'hyvo-live-workout';
@@ -38,7 +39,15 @@ function liftState(s: TrackerStore): LiveState | null {
 
   // The exercise being worked on: the open one, else the first not finished.
   const current = todays.find((e) => s.expandedExercises.includes(e.id) && !isComplete(e.id)) ?? todays.find((e) => !isComplete(e.id));
-  if (!current) return { kind: 'lift', title: 'All sets done', subtitle: `${s.activeSessionKey} · open Hyvo and tap Finish`, progress: 1 };
+  const base = { name: s.activeSessionKey, startedAt: s.workout.startedAt ?? 0, done: doneSets, total: totalSets };
+  if (!current)
+    return {
+      kind: 'lift',
+      title: 'All sets done',
+      subtitle: `${s.activeSessionKey} · open Hyvo and tap Finish`,
+      progress: 1,
+      card: { ...base, title: 'All sets done', line: 'Open Hyvo and tap Finish' },
+    };
 
   const rows = rowsOf(current.id);
   const setIdx = Math.max(0, rows.findIndex((r) => !r.done));
@@ -46,10 +55,11 @@ function liftState(s: TrackerStore): LiveState | null {
   const row = rows[setIdx];
   const load = row && row.reps > 0 ? ` · ${weightValueAuto(row.weight, s.unitSystem)}${weightUnitLabel(s.unitSystem)} × ${row.reps}` : '';
 
+  const card = { ...base, title: current.name, line: `Set ${setIdx + 1} of ${setCount}${load}` };
   if (s.restTimer.status === 'running' && s.restTimer.endsAt && s.restTimer.endsAt > Date.now()) {
-    return { kind: 'lift', title: 'Resting', subtitle: `Next: ${current.name} · set ${setIdx + 1} of ${setCount}`, endsAt: s.restTimer.endsAt };
+    return { kind: 'lift', title: 'Resting', subtitle: `Next: ${current.name} · set ${setIdx + 1} of ${setCount}`, endsAt: s.restTimer.endsAt, card };
   }
-  return { kind: 'lift', title: current.name, subtitle: `Set ${setIdx + 1} of ${setCount}${load} · ${s.activeSessionKey}`, progress };
+  return { kind: 'lift', title: current.name, subtitle: `Set ${setIdx + 1} of ${setCount}${load} · ${s.activeSessionKey}`, progress, card };
 }
 
 function runState(s: TrackerStore): LiveState | null {
@@ -59,12 +69,10 @@ function runState(s: TrackerStore): LiveState | null {
   const km = s.run.distance;
   const pace = km > 0.05 ? `${fmtPaceFromSecPerKm(elapsed / km, s.unitSystem)} /${s.unitSystem === 'imperial' ? 'mi' : 'km'}` : '—';
   const progress = s.runType === 'distance' && s.distanceGoal > 0 ? Math.min(1, km / s.distanceGoal) : undefined;
-  return {
-    kind: 'run',
-    title: fmtDistance(km, s.unitSystem, 2),
-    subtitle: `${s.runStatus === 'paused' ? 'Paused · ' : ''}${fmtClock(elapsed)} · ${pace}`,
-    progress,
-  };
+  const title = fmtDistance(km, s.unitSystem, 2);
+  const subtitle = `${s.runStatus === 'paused' ? 'Paused · ' : ''}${fmtClock(elapsed)} · ${pace}`;
+  // No running clock on the card: it would keep counting through a pause.
+  return { kind: 'run', title, subtitle, progress, card: { title, name: 'Outdoor run', startedAt: 0, line: subtitle, done: 0, total: 0 } };
 }
 
 function derive(s: TrackerStore): LiveState | null {
@@ -90,9 +98,11 @@ let iosId: string | undefined;
 let iosKind: Kind | null = null;
 
 function iosPayload(st: LiveState) {
+  const c = st.card;
   return {
-    title: st.title,
-    subtitle: st.subtitle,
+    title: c ? c.title : st.title,
+    // Split apart again by the lock screen view (patches/expo-live-activity).
+    subtitle: c ? [st.kind, c.name, String(c.startedAt), c.line, String(c.done), String(c.total)].join('\u001f') : st.subtitle,
     progressBar: st.endsAt ? { date: st.endsAt } : st.progress !== undefined ? { progress: st.progress } : undefined,
     imageName: 'hyvo_mark',
     dynamicIslandImageName: 'hyvo_mark',
@@ -228,12 +238,13 @@ let started = false;
 export function startLiveWorkout(): void {
   if (started) return;
   started = true;
-  // The live notification is the one notification allowed to show while the app is
-  // open (it's how it gets onto the lock screen); everything else stays as before.
+  // With the app open, nothing pops up: the live notification only goes to the list
+  // (that's how it gets onto the lock screen) and the rest timer only beeps.
   Notifications.setNotificationHandler({
     handleNotification: async (n) => {
       const live = n.request.identifier === ANDROID_ID;
-      return { shouldShowBanner: false, shouldShowList: live, shouldPlaySound: false, shouldSetBadge: false };
+      const rest = n.request.content.data?.rest === true;
+      return { shouldShowBanner: false, shouldShowList: live, shouldPlaySound: rest, shouldSetBadge: false };
     },
   });
   useTrackerStore.subscribe((s, prev) => {

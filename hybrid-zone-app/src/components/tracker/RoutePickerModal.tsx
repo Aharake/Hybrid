@@ -124,7 +124,7 @@ export function RoutePickerModal({ visible, initialPath, unitSystem, onCancel, o
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
-  title: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  title: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   link: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.accent200 },
   linkStrong: { fontFamily: fonts.semiBold, color: colors.text },
   mapWrap: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },

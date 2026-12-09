@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 30, alignItems: 'center' },
   logoWrap: { width: 64, height: 64, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   logo: { width: 30, height: 30 },

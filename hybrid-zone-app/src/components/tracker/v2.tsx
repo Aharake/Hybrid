@@ -115,11 +115,11 @@ export function PrimaryButton({ label, onPress, icon, disabled, dark, height = 5
   );
 }
 
-export function SecondaryButton({ label, onPress, icon }: { label: string; onPress: () => void; icon?: React.ReactNode }) {
+export function SecondaryButton({ label, onPress, icon, light }: { label: string; onPress: () => void; icon?: React.ReactNode; light?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button">
+    <Pressable onPress={onPress} style={[styles.secondary, light && styles.secondaryLight]} accessibilityRole="button">
       {icon}
-      <Text style={styles.secondaryText}>{label}</Text>
+      <Text style={[styles.secondaryText, light && { color: colors.onLight }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -146,5 +146,6 @@ const styles = StyleSheet.create({
   primaryDark: { backgroundColor: colors.onLight },
   primaryText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.onLight },
   secondary: { flexDirection: 'row', gap: 6, alignItems: 'center', height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.raised },
+  secondaryLight: { backgroundColor: colors.text, height: 38, borderRadius: 19, paddingHorizontal: 16 },
   secondaryText: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.text },
 });

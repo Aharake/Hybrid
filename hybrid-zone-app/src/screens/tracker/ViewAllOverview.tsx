@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
   iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+  title: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
   arrangeBtn: { minWidth: 34, alignItems: 'flex-end' },
   arrangeText: { fontFamily: fonts.semiBold, fontSize: 13.5, color: colors.accent200 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 },

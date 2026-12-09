@@ -8,7 +8,7 @@ import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { PageTitleParts, RoundButton } from '@/components/tracker/v2';
 import { RunProgramCard } from '@/components/tracker/RunProgramCard';
 import { ChooseRunProgramSheet } from '@/components/tracker/ChooseRunProgramSheet';
-import { TrHistoryIcon, TrPlayIcon, TrRunSmallIcon, TrSlidersIcon } from '@/icons';
+import { TrPlusIcon, TrPlayIcon, TrRunSmallIcon, TrSlidersIcon } from '@/icons';
 import { useRunProgramInfo } from '@/hooks/useRunProgram';
 import { colors, fonts, typography } from '@/theme/trackerTokens';
 import { DAY_FULL_MAP } from '@/engine/calendar';
@@ -25,7 +25,7 @@ const SNAP_BAR_H = 84;
 
 export function RunningTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { runSessions: allRuns, viewDay, isViewingToday, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail, setActivityFilter } =
+  const { runSessions: allRuns, viewDay, isViewingToday, openRunTracker, openRunSetup, unitSystem, activities, openActivityDetail, setActivityFilter, openLogActivityForm } =
     useTrackerStore();
   const runProgram = useRunProgramInfo();
   const [changeOpen, setChangeOpen] = useState(false);
@@ -65,15 +65,15 @@ export function RunningTab() {
           line1="Go the"
           line2={<Text style={{ color: colors.running }}>distance</Text>}
           right={
+            // Log something you already did: run, bike, swim, walk or other.
             <RoundButton
-              label="Run history"
+              label="Add a past activity"
               onPress={() => {
-                setActivityFilter('type', 'running');
-                setActivityFilter('range', 'all');
-                navigation.navigate('AllActivities');
+                openLogActivityForm();
+                navigation.navigate('LogActivityForm');
               }}
             >
-              <TrHistoryIcon size={18} color={colors.text} />
+              <TrPlusIcon size={18} color={colors.text} />
             </RoundButton>
           }
         />
@@ -122,7 +122,19 @@ export function RunningTab() {
         <WeeklySnapshot weeks={weeks} metric={snapMetric} onMetric={setSnapMetric} unitSystem={unitSystem} />
 
         <View>
-          <Text style={[typography.sectionTitle, { marginBottom: 10 }]}>Recent Runs</Text>
+          <View style={styles.recentHead}>
+            <Text style={typography.sectionTitle}>Recent Runs</Text>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setActivityFilter('type', 'running');
+                setActivityFilter('range', 'all');
+                navigation.navigate('AllActivities');
+              }}
+            >
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          </View>
           {recentRuns.length ? (
             <View style={{ gap: 8 }}>
               {recentRuns.map((a) => {
@@ -275,6 +287,8 @@ function HeroStat({ val, lbl }: { val: string; lbl: string }) {
 }
 
 const styles = StyleSheet.create({
+  recentHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  seeAll: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
   pageTitle: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 37, letterSpacing: -1, color: colors.text, paddingHorizontal: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },

@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 110, gap: 16 },
   kicker: { fontSize: 11, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.accent200, fontFamily: fonts.regular },
-  h1: { fontFamily: fonts.medium, fontSize: 25, color: colors.text, letterSpacing: -0.2, marginTop: 2 },
+  h1: { fontFamily: fonts.bold, fontSize: 34, color: colors.text, letterSpacing: -0.2, marginTop: 2 },
   segPill: { flexDirection: 'row', backgroundColor: colors.raised, borderRadius: 999, padding: 4 },
   segItem: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999 },
   segItemActive: { backgroundColor: colors.bg },

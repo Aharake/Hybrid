@@ -32,7 +32,6 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-GB');
 export function HomeTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const user = useAuthStore((s) => s.user);
-  const openAddSession = useTrackerStore((s) => s.openAddSession);
   useRunProgramInfo(); // lays each new week of a run program into the schedule
   const { homeView, setHomeView, load } = useHomeStore();
   const firstName = (user?.name?.trim() || user?.email?.split('@')[0] || '').split(' ')[0];
@@ -47,30 +46,34 @@ export function HomeTab() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.welcome}>Welcome back,</Text>
-            {!!firstName && (
-              <Text style={styles.name} numberOfLines={1}>
-                {firstName}
-              </Text>
-            )}
+            <Text style={styles.title}>
+              <Text style={{ color: colors.muted }}>Welcome back,</Text>
+              {firstName ? `\n${firstName}` : ''}
+            </Text>
           </View>
-          {/* Start a workout or run, or log one you did without the app. */}
-          <Pressable style={styles.roundBtn} onPress={openAddSession} accessibilityRole="button" accessibilityLabel="Start or log an activity">
-            <TrPlusIcon size={18} color={colors.text} />
-          </Pressable>
           <Pressable style={[styles.roundBtn, styles.accountBtn]} onPress={() => navigation.navigate('AccountTab')} accessibilityRole="button" accessibilityLabel="Account">
             <Text style={styles.accountInitial}>{initial}</Text>
           </Pressable>
         </View>
 
-        {homeView !== 'calendar' && <DayArc />}
+        {/* Today: "Today" sits in the pill above the days, with Stats and Calendar under them.
+            Stats and Calendar drop the day strip and show all three in one bar. */}
+        {homeView === 'today' && <DayArc />}
 
         <Segmented
-          options={[
-            { id: 'today', label: 'Today' },
-            { id: 'stats', label: 'Stats' },
-            { id: 'calendar', label: 'Calendar' },
-          ]}
+          style={{ alignSelf: 'center', width: homeView === 'today' ? 208 : 290 }}
+          options={
+            homeView === 'today'
+              ? [
+                  { id: 'stats', label: 'Stats' },
+                  { id: 'calendar', label: 'Calendar' },
+                ]
+              : [
+                  { id: 'today', label: 'Today' },
+                  { id: 'stats', label: 'Stats' },
+                  { id: 'calendar', label: 'Calendar' },
+                ]
+          }
           value={homeView}
           onChange={setHomeView}
         />
@@ -382,27 +385,17 @@ function RecentRow({ a, unitSystem, onPress, first }: { a: ActivityItem; unitSys
 
 function StatsView() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { layout, range, setRange, openDetail } = useHomeStore();
+  const { layout, range, openDetail } = useHomeStore();
   const unitSystem = useTrackerStore((s) => s.unitSystem);
   const data = useHomeStatsData();
   return (
     <View style={{ gap: 12 }}>
       <View style={styles.statsHead}>
-        <Segmented
-          style={{ flex: 1 }}
-          options={[
-            { id: 'week', label: 'Week' },
-            { id: 'month', label: 'Month' },
-            { id: 'year', label: 'Year' },
-          ]}
-          value={range}
-          onChange={setRange}
-        />
+        <Text style={styles.hint}>Tap a block to see its history</Text>
         <Pressable style={styles.editBtn} onPress={() => navigation.navigate('StatsEdit')} accessibilityRole="button">
           <Text style={styles.editText}>Edit</Text>
         </Pressable>
       </View>
-      <Text style={styles.hint}>Tap a block with history to see it day by day</Text>
       <View style={styles.blocks}>
         {layout.map((b) => {
           const metric = (
@@ -441,9 +434,8 @@ function StatsView() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
-  welcome: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
-  name: { fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.44, color: colors.text, marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 4 },
+  title: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 37, letterSpacing: -1, color: colors.text },
   roundBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   accountBtn: { borderWidth: 1, borderColor: colors.line },
   accountInitial: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
@@ -498,10 +490,10 @@ const styles = StyleSheet.create({
   recentSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, marginTop: 2 },
   recentVal: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.text },
   recentUnit: { fontFamily: fonts.medium, fontSize: 12, color: colors.muted },
-  statsHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   editBtn: { height: 34, paddingHorizontal: 16, borderRadius: 17, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' },
   editText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.onLight },
-  hint: { fontFamily: fonts.regular, fontSize: 12, color: colors.subtle, paddingHorizontal: 4, marginTop: -4 },
+  hint: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.muted, paddingHorizontal: 4 },
   blocks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
 });
 

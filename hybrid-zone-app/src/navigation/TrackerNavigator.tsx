@@ -7,6 +7,7 @@ import type { TrackerStackParamList } from './trackerTypes';
 import { HomeTab } from '@/screens/tracker/HomeTab';
 import { StrengthTab } from '@/screens/tracker/StrengthTab';
 import { SessionOverview } from '@/screens/tracker/SessionOverview';
+import { FinishWorkoutScreen } from '@/screens/tracker/FinishWorkoutScreen';
 import { ExerciseDetail } from '@/screens/tracker/ExerciseDetail';
 import { RunningTab } from '@/screens/tracker/RunningTab';
 import { ViewAllOverview } from '@/screens/tracker/ViewAllOverview';
@@ -60,6 +61,7 @@ export function TrackerNavigator() {
       <Stack.Screen name="HomeTab" component={HomeTab} options={TAB_ROOT_OPTIONS} />
       <Stack.Screen name="StrengthTab" component={StrengthTab} options={TAB_ROOT_OPTIONS} />
       <Stack.Screen name="SessionOverview" component={SessionOverview} />
+      <Stack.Screen name="FinishWorkout" component={FinishWorkoutScreen} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetail} />
       <Stack.Screen name="RunningTab" component={RunningTab} options={TAB_ROOT_OPTIONS} />
       <Stack.Screen name="ViewAllOverview" component={ViewAllOverview} />

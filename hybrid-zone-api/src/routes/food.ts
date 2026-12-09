@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { requireUser } from '../lib/requireUser.js';
 import { lookupBarcode, searchFoods } from '../lib/foodSources.js';
+import { photoLoggingConfigured, readMealPhoto } from '../lib/foodPhoto.js';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const meal = z.enum(['breakfast', 'lunch', 'dinner', 'snack']);
@@ -24,6 +25,11 @@ const foodLogSchema = z.object({
 });
 
 const rangeSchema = z.object({ from: day, to: day });
+
+// Each photo costs money, so every account gets a daily allowance. (Counted in memory:
+// it starts again when the server restarts.)
+const PHOTOS_PER_DAY = 20;
+const photoCounts = new Map<string, { day: string; used: number }>();
 
 export async function foodRoutes(app: FastifyInstance) {
   /* ---------------------------------------------------------- food database */
@@ -49,6 +55,35 @@ export async function foodRoutes(app: FastifyInstance) {
       return;
     }
     reply.send(item);
+  });
+
+  // A meal photo → the foods on it, for the person to check before logging.
+  app.post('/foods/photo', { bodyLimit: 8 * 1024 * 1024 }, async (request, reply) => {
+    const user = await requireUser(request, reply);
+    if (!user) return;
+    if (!photoLoggingConfigured()) {
+      reply.code(503).send({ error: 'Photo logging is not switched on yet.' });
+      return;
+    }
+    const body = z.object({ image: z.string().min(100).max(7_000_000) }).safeParse(request.body);
+    if (!body.success) {
+      reply.code(400).send({ error: 'That photo could not be read. Try another one.' });
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const count = photoCounts.get(user.id);
+    const used = count?.day === today ? count.used : 0;
+    if (used >= PHOTOS_PER_DAY) {
+      reply.code(429).send({ error: 'You have used all your photos for today. Search or quick add still work.' });
+      return;
+    }
+    photoCounts.set(user.id, { day: today, used: used + 1 });
+    try {
+      reply.send({ foods: await readMealPhoto(body.data.image) });
+    } catch (err) {
+      request.log.error(err, 'meal photo failed');
+      reply.code(502).send({ error: 'Could not read that photo just now. Try again in a moment.' });
+    }
   });
 
   /* ---------------------------------------------------------------- food log */

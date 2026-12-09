@@ -63,6 +63,7 @@ const privacyBody = `
 
 <h2>4. Photos you share</h2>
 <p>If you add a background photo to a workout or run share image, that photo is selected from your device, combined with your stats and shared entirely on your device. It is not uploaded to or stored on our servers. (Your profile photo is different: see section 1.)</p>
+<p><strong>Meal photos:</strong> if you use photo food logging, the app asks your permission first, then sends the photo you take or choose through our server to Anthropic, whose AI (Claude) estimates the foods and their nutrition. Hyvo does not store the photo. Anthropic processes it as our service provider under its commercial terms. The results are estimates, and only what you choose to add is saved to your food diary.</p>
 
 <h2>5. Why we use your data, and our legal basis</h2>
 <ul>
@@ -79,6 +80,7 @@ const privacyBody = `
   <li><strong>Railway</strong>, our hosting and database provider, which stores your account data and runs our server.</li>
   <li><strong>Google Sign-In</strong> and <strong>Sign in with Apple</strong>, if you choose either to sign in; that provider processes the sign-in under its own privacy policy.</li>
   <li><strong>RevenueCat</strong>, which manages Hyvo Pro subscriptions. It receives an app user ID and your purchase and entitlement status. Payment itself is handled by the Apple App Store or Google Play.</li>
+  <li><strong>Anthropic</strong>, only if you use photo food logging: it receives the meal photo to estimate its nutrition.</li>
   <li><strong>Apple Maps / Google Maps</strong>, used to display run maps. Showing a map sends the map area being viewed to the map provider.</li>
 </ul>
 <p>We may also disclose data if the law requires it or to protect the rights and safety of users or others.</p>

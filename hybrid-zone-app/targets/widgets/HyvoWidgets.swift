@@ -37,7 +37,17 @@ struct WeekData {
   let bars: [WeekBar]
   let steps: Int?; let sleepMin: Int?; let rhr: Int?; let burned: Int?
 }
+struct Totals { let sessions: Int; let minutes: Int; let kg: Double; let km: Double; let lifts: Int; let runs: Int }
+func totals(_ v: Any?) -> Totals {
+  let d = dict(v)
+  return Totals(sessions: nInt(d["sessions"]), minutes: nInt(d["minutes"]), kg: nDbl(d["kg"]), km: nDbl(d["km"]), lifts: nInt(d["lifts"]), runs: nInt(d["runs"]))
+}
+
 struct HyvoData {
+  let thisWeek: Totals
+  let lastWeek: Totals
+  let streakCount: Int; let streakDay: Double
+  let todayTitle: String; let todayKind: String
   let last7: [DayMark]
   let active7: Int; let lifts7: Int; let runs7: Int
   let month: MonthData
@@ -45,6 +55,12 @@ struct HyvoData {
   let week: WeekData
 
   init(_ j: [String: Any]) {
+    let compare = dict(j["compare"])
+    thisWeek = totals(compare["now"]); lastWeek = totals(compare["before"])
+    let s = dict(j["streak"])
+    streakCount = nInt(s["count"]); streakDay = nDbl(s["day"])
+    let t = dict(j["today"])
+    todayTitle = (t["title"] as? String) ?? ""; todayKind = (t["kind"] as? String) ?? "rest"
     last7 = list(j["last7"]).map { DayMark(d: ($0["d"] as? String) ?? "", l: nInt($0["l"]), r: nInt($0["r"])) }
     active7 = nInt(j["active7"]); lifts7 = nInt(j["lifts7"]); runs7 = nInt(j["runs7"])
     let m = dict(j["month"])
@@ -100,6 +116,7 @@ enum H {
   static let carbs = Color(hex: 0xD9A066)
   static let fat = Color(hex: 0x9AA8C7)
   static let water = Color(hex: 0x38BDF8)
+  static let flame = Color(hex: 0xF5A524)
 }
 
 // MARK: - Timeline
@@ -397,7 +414,172 @@ struct StatsMediumView: View {
   }
 }
 
+// MARK: - Weekly snapshot (medium)
+
+struct SnapshotView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let d = data {
+      let a = d.thisWeek
+      let b = d.lastWeek
+      VStack(alignment: .leading, spacing: 8) {
+        HStack {
+          Text("This week · vs last week").font(.system(size: 12, weight: .semibold)).foregroundColor(H.muted)
+          Spacer()
+          Text("See more").font(.system(size: 12, weight: .semibold)).foregroundColor(H.text)
+        }
+        Spacer(minLength: 0)
+        HStack(alignment: .top, spacing: 8) {
+          column("\(a.sessions)", "", "Sessions", Double(a.sessions - b.sessions), "\(abs(a.sessions - b.sessions))")
+          column(String(format: "%.1f", Double(a.minutes) / 60), "h", "Duration", Double(a.minutes - b.minutes), "\(abs(a.minutes - b.minutes))m")
+          column(fmt(a.kg), "kg", "Volume", a.kg - b.kg, b.kg > 0 ? "\(Int((abs(a.kg - b.kg) / b.kg * 100).rounded()))%" : "\(fmt(abs(a.kg - b.kg)))")
+          column(String(format: "%.1f", a.km), "km", "Distance", a.km - b.km, String(format: "%.1f", abs(a.km - b.km)))
+        }
+        Spacer(minLength: 0)
+        GeometryReader { geo in
+          let total = CGFloat(a.lifts + a.runs)
+          HStack(spacing: 3) {
+            if total == 0 {
+              Capsule().fill(H.line)
+            } else {
+              if a.lifts > 0 { Capsule().fill(H.strength).frame(width: (geo.size.width - 3) * CGFloat(a.lifts) / total) }
+              if a.runs > 0 { Capsule().fill(H.run) }
+            }
+          }
+        }
+        .frame(height: 6)
+        HStack {
+          legend(H.strength, "\(a.lifts) lift\(a.lifts == 1 ? "" : "s")")
+          Spacer()
+          legend(H.run, "\(a.runs) run\(a.runs == 1 ? "" : "s")")
+        }
+      }
+    } else {
+      EmptyState()
+    }
+  }
+
+  func column(_ value: String, _ unit: String, _ label: String, _ diff: Double, _ diffText: String) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(alignment: .firstTextBaseline, spacing: 1) {
+        Text(value).font(.system(size: 22, weight: .bold)).foregroundColor(H.text).lineLimit(1).minimumScaleFactor(0.6)
+        Text(unit).font(.system(size: 11, weight: .medium)).foregroundColor(H.muted)
+      }
+      Text(label).font(.system(size: 11)).foregroundColor(H.muted)
+      Text(diff == 0 ? "same" : "\(diff > 0 ? "▲" : "▼") \(diffText)")
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundColor(diff > 0 ? H.strength : H.muted)
+        .lineLimit(1)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  func legend(_ color: Color, _ text: String) -> some View {
+    HStack(spacing: 4) {
+      Circle().fill(color).frame(width: 6, height: 6)
+      Text(text).font(.system(size: 11)).foregroundColor(H.subtle)
+    }
+  }
+}
+
+// MARK: - Streak (small)
+
+struct StreakView: View {
+  let data: HyvoData?
+  var body: some View {
+    if let d = data {
+      // A full day missed since the app was last opened ends the streak.
+      let cal = Calendar.current
+      let gap = cal.dateComponents([.day], from: cal.startOfDay(for: Date(timeIntervalSince1970: d.streakDay)), to: cal.startOfDay(for: Date())).day ?? 0
+      let count = gap <= 1 ? d.streakCount : 0
+      VStack(alignment: .leading, spacing: 2) {
+        Image(systemName: "flame.fill").font(.system(size: 30)).foregroundColor(H.flame)
+        Spacer(minLength: 0)
+        Text("Streak").font(.system(size: 14, weight: .medium)).foregroundColor(H.muted)
+        Text("\(count)").font(.system(size: 40, weight: .bold)).foregroundColor(H.text).lineLimit(1).minimumScaleFactor(0.6)
+        Text(count == 1 ? "day" : "days").font(.system(size: 20, weight: .bold)).foregroundColor(H.text)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      EmptyState()
+    }
+  }
+}
+
+// MARK: - Quick start (small + medium)
+
+struct QuickStartView: View {
+  let data: HyvoData?
+  @Environment(\.widgetFamily) var family
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("Quick start").font(.system(size: 12, weight: .semibold)).foregroundColor(H.muted)
+      HStack(spacing: 8) {
+        // A small widget has a single tap target (today's training); medium has one per button.
+        if family == .systemSmall {
+          tile("Lift", "dumbbell.fill", H.strength)
+          tile("Run", "figure.run", H.run)
+        } else {
+          Link(destination: URL(string: "hyvo://lift")!) { tile("Lift", "dumbbell.fill", H.strength) }
+          Link(destination: URL(string: "hyvo://run")!) { tile("Run", "figure.run", H.run) }
+        }
+      }
+      if let d = data, !d.todayTitle.isEmpty {
+        HStack(spacing: 5) {
+          Circle().fill(d.todayKind == "run" ? H.run : d.todayKind == "lift" ? H.strength : H.subtle).frame(width: 6, height: 6)
+          Text("Today · \(d.todayTitle)").font(.system(size: 11)).foregroundColor(H.subtle).lineLimit(1)
+        }
+      }
+    }
+    .widgetURL(URL(string: data?.todayKind == "run" ? "hyvo://run" : "hyvo://lift"))
+  }
+
+  func tile(_ label: String, _ icon: String, _ color: Color) -> some View {
+    VStack(spacing: 6) {
+      Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundColor(Color(hex: 0x0A0A0B))
+        .frame(width: 36, height: 36).background(Circle().fill(color))
+      Text(label).font(.system(size: 11, weight: .semibold)).foregroundColor(H.text)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(RoundedRectangle(cornerRadius: 16).fill(color.opacity(0.15)))
+  }
+}
+
 // MARK: - Widgets
+
+struct SnapshotWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoSnapshot", provider: Provider()) { e in
+      SnapshotView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Weekly snapshot")
+    .description("This week compared with last week.")
+    .supportedFamilies([.systemMedium])
+  }
+}
+
+struct StreakWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoStreak", provider: Provider()) { e in
+      StreakView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Streak")
+    .description("Days in a row you've opened Hyvo.")
+    .supportedFamilies([.systemSmall])
+  }
+}
+
+struct QuickStartWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "HyvoQuickStart", provider: Provider()) { e in
+      QuickStartView(data: e.data).containerBackground(H.bg, for: .widget)
+    }
+    .configurationDisplayName("Quick start")
+    .description("Jump straight into a lift or a run.")
+    .supportedFamilies([.systemSmall, .systemMedium])
+  }
+}
 
 struct Last7Widget: Widget {
   var body: some WidgetConfiguration {
@@ -474,5 +656,8 @@ struct HyvoWidgetBundle: WidgetBundle {
     FoodMediumWidget()
     StatsSmallWidget()
     StatsMediumWidget()
+    SnapshotWidget()
+    StreakWidget()
+    QuickStartWidget()
   }
 }

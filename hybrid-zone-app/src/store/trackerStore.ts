@@ -700,6 +700,7 @@ export interface TrackerStore {
   // live workout + rest timer
   workout: { active: boolean; seconds: number; startedAt: number | null };
   workoutSnapshotCounts: Record<string, number> | null;
+  lastSetAt: number | null; // when a set was last checked off in this workout
   startWorkout: () => void;
   tickWorkout: () => void;
   // Discards any sets logged since startWorkout() and ends the workout.
@@ -709,7 +710,7 @@ export interface TrackerStore {
   // kept) if the save fails — nothing logged locally is lost, it just
   // didn't sync.
   // Saves the checked-off sets (plus the unchecked ones that have reps, when includeUnchecked is set).
-  finishWorkout: (opts?: { includeUnchecked?: boolean }) => Promise<{ ok: boolean; error?: string }>;
+  finishWorkout: (opts?: { includeUnchecked?: boolean; name?: string; startedAt?: number; endedAt?: number }) => Promise<{ ok: boolean; error?: string }>;
   restTimer: { status: 'idle' | 'running' | 'paused'; duration: number; remaining: number; cycles: number; customOpen: boolean; endsAt: number | null };
   selectRestPreset: (seconds: number) => void;
   openCustomRest: () => void;
@@ -947,11 +948,17 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
             paused: !!rd.paused,
           };
         });
-        set((s) => ({
-          sessions: withPreviousWeights(sortSessionsByDay(sessions), s.workoutLogs),
-          runSessions,
-          activeSessionKey: Object.keys(sessions)[0] ?? s.activeSessionKey,
-        }));
+        set((s) => {
+          const fresh = withPreviousWeights(sortSessionsByDay(sessions), s.workoutLogs);
+          // A workout in progress keeps its own copy of the session: its logged sets
+          // are tied to those exercises.
+          const live = s.workout.active ? s.sessions[s.activeSessionKey] : undefined;
+          return {
+            sessions: live ? sortSessionsByDay({ ...fresh, [s.activeSessionKey]: live }) : fresh,
+            runSessions,
+            activeSessionKey: live ? s.activeSessionKey : (Object.keys(sessions)[0] ?? s.activeSessionKey),
+          };
+        });
       }
     }
 
@@ -1436,7 +1443,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     }
     const list = get().sets[activeExerciseId] || [];
     const next = [...list, { num: list.length + 1, weight, reps, done: true }];
-    set({ sets: { ...get().sets, [activeExerciseId]: next }, weightInput: '', repsInput: '' });
+    set({ sets: { ...get().sets, [activeExerciseId]: next }, weightInput: '', repsInput: '', lastSetAt: Date.now() });
   },
   updateSet: (exId, idx, field, value) =>
     set((s) => {
@@ -1489,6 +1496,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     // Checking a set off starts the rest timer by itself (from the top, if one was
     // already running). Un-checking a set doesn't.
     if (nowDone && get().workout.active) {
+      set({ lastSetAt: Date.now() });
       const duration = get().restTimer.duration;
       set((s) => ({ restTimer: { ...s.restTimer, status: 'running', remaining: duration, endsAt: Date.now() + duration * 1000 } }));
       scheduleRestOver(duration).catch(() => {});
@@ -1797,6 +1805,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
 
   workout: { active: false, seconds: 0, startedAt: null },
   workoutSnapshotCounts: null,
+  lastSetAt: null,
   startWorkout: () => {
     const { activeSessionKey, sessions, sets } = get();
     const session = sessions[activeSessionKey];
@@ -1818,7 +1827,7 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
         return { num: i + 1, weight: h?.weight ?? ex.previous ?? 0, reps: h?.reps ?? 0, done: false, planned: true };
       });
     });
-    set({ sets: withPlanned, workout: { active: true, seconds: 0, startedAt: Date.now() }, restTimer: { ...REST_TIMER_DEFAULT }, workoutSnapshotCounts: snapshot });
+    set({ sets: withPlanned, workout: { active: true, seconds: 0, startedAt: Date.now() }, restTimer: { ...REST_TIMER_DEFAULT }, workoutSnapshotCounts: snapshot, lastSetAt: null });
   },
   // Elapsed time comes from the start timestamp, not from counting ticks, so
   // it stays right while the app is backgrounded or the screen is locked.
@@ -1845,7 +1854,11 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
   finishWorkout: async (opts) => {
     const { sets, activeSessionKey, sessions, workout } = get();
     const session = sessions[activeSessionKey];
-    const durationSec = workout.startedAt ? Math.round((Date.now() - workout.startedAt) / 1000) : workout.seconds;
+    // The finish screen can correct the name and the start and finish times.
+    const endedAt = opts?.endedAt ?? Date.now();
+    const startedAt = opts?.startedAt ?? workout.startedAt;
+    const durationSec = startedAt ? Math.max(0, Math.round((endedAt - startedAt) / 1000)) : workout.seconds;
+    const logName = opts?.name?.trim() || activeSessionKey;
     const newSets: { exerciseName: string; reps: number; weight: number }[] = [];
     const nextSets = { ...sets };
     (session?.exercises ?? []).forEach((ex) => {
@@ -1855,18 +1868,18 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       });
       nextSets[ex.id] = []; // saved sets are history now, not "today's sets"
     });
-    const date = Date.now();
-    const localId = `local-${date}`;
+    const date = endedAt;
+    const localId = `local-${Date.now()}`;
     cancelRestOver().catch(() => {}); // no "rest over" buzz after the workout has ended
-    const record: WorkoutLogRecord = { id: localId, sessionKey: activeSessionKey, date, durationSec, sets: newSets };
+    const record: WorkoutLogRecord = { id: localId, sessionKey: logName, date, durationSec, sets: newSets };
     set((s) => {
       const base = { workout: { active: false, seconds: 0, startedAt: null }, restTimer: { ...s.restTimer, status: 'idle' as const }, workoutSnapshotCounts: null, sets: nextSets, skippedExercises: [] as string[] };
       if (newSets.length === 0) return base;
-      const workoutLogs = [record, ...s.workoutLogs];
+      const workoutLogs = [record, ...s.workoutLogs].sort((a, b) => b.date - a.date);
       const workoutSummary: WorkoutSummaryData = {
         kind: 'strength',
         title: 'Strength Workout',
-        startedAt: workout.startedAt ?? date - durationSec * 1000,
+        startedAt: startedAt ?? date - durationSec * 1000,
         endedAt: date,
         durationSec,
         distanceKm: null,
@@ -1882,14 +1895,14 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     });
     if (newSets.length === 0) return { ok: true };
     try {
-      const saved = await saveWorkoutLog(activeSessionKey, newSets, { durationSec, date: new Date(date).toISOString() });
+      const saved = await saveWorkoutLog(logName, newSets, { durationSec, date: new Date(date).toISOString() });
       set((s) => {
         const workoutLogs = s.workoutLogs.map((l) => (l.id === localId ? workoutLogFromResponse(saved) : l));
         return { workoutLogs, activities: buildActivities(workoutLogs, s.cardio) };
       });
       return { ok: true };
     } catch (err) {
-      set((s) => ({ pendingLogs: [...s.pendingLogs, { sessionKey: activeSessionKey, sets: newSets, durationSec, date, localId }] }));
+      set((s) => ({ pendingLogs: [...s.pendingLogs, { sessionKey: logName, sets: newSets, durationSec, date, localId }] }));
       // No connection (fetch itself failed): that's expected offline — it's saved
       // on the phone and uploads by itself later, so don't raise an alarm.
       if (err instanceof TypeError) return { ok: true };
@@ -1951,10 +1964,9 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       }
       return { restTimer: { ...s.restTimer, remaining } };
     });
-    if (finished) {
-      vibrateRestOver();
-      cancelRestOver().catch(() => {});
-    }
+    // The scheduled notification is left to fire: it's what plays the beep. (The
+    // tick can land a moment before it.)
+    if (finished) vibrateRestOver();
   },
 
   exerciseDetailTab: 'sets',

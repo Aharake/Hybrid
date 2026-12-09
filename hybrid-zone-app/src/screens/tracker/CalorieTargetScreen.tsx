@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   stepCount: { width: 28, textAlign: 'right', fontFamily: fonts.semiBold, fontSize: 13, color: colors.muted },
   scroll: { padding: 16, gap: 14, paddingBottom: 24 },
   titleBlock: { gap: 8, paddingTop: 10, paddingHorizontal: 4 },
-  h1: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 34, letterSpacing: -0.9, color: colors.text },
+  h1: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 37, letterSpacing: -1, color: colors.text },
   lead: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.muted },
   summaryHead: { alignItems: 'center', gap: 4, paddingTop: 10 },
   summaryOver: { fontFamily: fonts.semiBold, fontSize: 12, letterSpacing: 1.7, color: colors.muted },
