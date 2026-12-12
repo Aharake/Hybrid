@@ -9,8 +9,11 @@ import { AddExerciseSheet } from '@/components/tracker/AddExerciseSheet';
 import { Sheet } from '@/components/tracker/Sheet';
 import { Swipeable } from 'react-native-gesture-handler';
 import { ExerciseInfoSheet } from '@/components/tracker/ExerciseInfoSheet';
-import { ArrangeExercisesSheet } from '@/components/tracker/ArrangeSheets';
-import { TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrHistoryIcon, TrInfoIcon, TrPlayIcon, TrSlidersIcon, TrTrashIcon } from '@/icons';
+import { ActionSheetCard, type SheetAction } from '@/components/tracker/ActionSheetCard';
+import { RestTimerModal } from '@/components/tracker/RestTimerModal';
+import { ReorderList } from '@/components/tracker/ReorderList';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { TrChartIcon, TrCheckIcon, TrChevDownIcon, TrChevLeftIcon, TrInfoIcon, TrPlayIcon, TrSwapIcon, TrTrashIcon } from '@/icons';
 import { setProgress } from '@/engine/setProgress';
 import { DAY_LABELS, FULL_TO_DAY_LABEL } from '@/engine/calendar';
 import { colors, fonts, radius } from '@/theme/trackerTokens';
@@ -21,8 +24,8 @@ import { liftTarget } from '@/engine/programEngine';
 import { weightToKg, weightUnitLabel, weightValueAuto, fmtWeightAuto } from '@/engine/units';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
-// Rest times offered in the picker, in seconds.
-const REST_CHOICES = [30, 60, 90, 120, 180, 300];
+const EDIT_ROW_H = 88;
+const CORAL = '#ff6b6b';
 
 export function SessionOverview() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
@@ -58,6 +61,8 @@ export function SessionOverview() {
     pauseRestTimer,
     resumeRestTimer,
     finishRestTimer,
+    reorderExercises,
+    restSecondsFor,
   } = useTrackerStore();
 
   const [renameOpen, setRenameOpen] = useState(false);
@@ -65,7 +70,8 @@ export function SessionOverview() {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [restPickerOpen, setRestPickerOpen] = useState(false);
   const [infoName, setInfoName] = useState<string | null>(null);
-  const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [menuFor, setMenuFor] = useState<SessionExercise | null>(null);
   const program = useProgramInfo();
   const programPlan = program.plan;
   const runSessions = useTrackerStore((s) => s.runSessions);
@@ -173,25 +179,6 @@ export function SessionOverview() {
     navigation.navigate('ExerciseDetail');
   };
 
-  // The "⋯" on an expanded exercise: everything that used to live behind the Edit toggle.
-  const openExerciseMenu = (ex: SessionExercise) => {
-    Alert.alert(ex.name, undefined, [
-      { text: 'View progress', onPress: () => viewExercise(ex) },
-      { text: 'Swap exercise', onPress: () => openSwapExercise(activeSessionKey, ex.id) },
-      { text: skippedExercises.includes(ex.id) ? 'Turn back on' : 'Skip today', onPress: () => toggleSkip(ex) },
-      {
-        text: 'Remove exercise',
-        style: 'destructive',
-        onPress: () =>
-          Alert.alert(`Remove ${ex.name}?`, "Sets you've logged for it in this session will be removed too.", [
-            { text: 'Keep it', style: 'cancel' },
-            { text: 'Remove', style: 'destructive', onPress: () => deleteExercise(activeSessionKey, ex.id) },
-          ]),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
   // Switch an exercise off for today (or back on). If it was the open one, the next
   // exercise still to do opens instead.
   const toggleSkip = (ex: SessionExercise) => {
@@ -287,33 +274,59 @@ export function SessionOverview() {
     ? todayExercises.slice(todayExercises.indexOf(current) + 1).find((e) => !isComplete(e.id) && !expandedExercises.includes(e.id))?.id
     : undefined;
   const nextSetNum = current ? (sets[current.id] || []).filter((r) => r.done).length + 1 : 0;
-  const restPct = restTimer.duration ? Math.max(0, Math.min(100, (restTimer.remaining / restTimer.duration) * 100)) : 0;
+  const restTotal = restTimer.total ?? restTimer.duration;
+  const restPct = restTotal ? Math.max(0, Math.min(100, (restTimer.remaining / restTotal) * 100)) : 0;
 
   // "Muscle gain · Week 3 · Day 3" above the title.
   const trainingDays = DAY_LABELS.filter((d) => runSessions[d] || Object.values(sessions).some((s) => !s.paused && FULL_TO_DAY_LABEL[s.day] === d));
   const dayNumber = trainingDays.indexOf(FULL_TO_DAY_LABEL[sess.day]) + 1;
-  const kicker = program.def ? [program.name, `Week ${program.week}`, ...(dayNumber > 0 ? [`Day ${dayNumber}`] : [])].join(' · ') : '';
+  const subtitle = program.def ? `Week ${program.week}${dayNumber > 0 ? ` · Day ${dayNumber}` : ''}` : `${sess.exercises.length} exercises · ${sess.duration} min`;
+
+  // The line under an exercise's name.
+  const targetLine = (ex: SessionExercise, expanded: boolean) => {
+    const rows = sets[ex.id] || [];
+    const done = rows.filter((r) => r.done).length;
+    const total = rows.length || ex.sets;
+    if (skippedExercises.includes(ex.id)) return 'Off today · tap to turn on';
+    if (expanded && workout.active) return `Set ${Math.min(done + 1, total)} of ${total} · rest ${fmtClock(restSecondsFor(ex.id))}`;
+    if (done > 0) return done >= total ? `All ${total} sets done` : `${done} of ${total} sets done`;
+    const t = liftTarget(programPlan, activeSessionKey, ex.name);
+    const lastKg = previousSets[ex.name.toLowerCase()]?.sets[0]?.weight ?? ex.previous;
+    return [t ? `${t.sets} × ${t.reps}` : `${total} ${total === 1 ? 'set' : 'sets'}`, ...(lastKg ? [`last ${fmtWeightAuto(lastKg, unitSystem)}`] : []), ...(t?.note ? [t.note] : [])].join(' · ');
+  };
+
+  const removeExerciseConfirm = (ex: SessionExercise) =>
+    Alert.alert(`Remove ${ex.name}?`, "Sets you've logged for it in this session will be removed too.", [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => deleteExercise(activeSessionKey, ex.id) },
+    ]);
+
+  // The dots on an exercise.
+  const menuActions = (ex: SessionExercise): SheetAction[] => [
+    { label: 'How to do it', icon: <TrInfoIcon size={22} color={colors.text} />, onPress: () => (setMenuFor(null), setInfoName(ex.name)) },
+    { label: 'View progress', icon: <TrChartIcon size={22} color={colors.text} />, onPress: () => (setMenuFor(null), viewExercise(ex)) },
+    { label: 'Swap exercise', icon: <TrSwapIcon size={22} color={colors.text} />, onPress: () => (setMenuFor(null), openSwapExercise(activeSessionKey, ex.id)) },
+    { label: skippedExercises.includes(ex.id) ? 'Turn back on' : 'Skip today', icon: <SkipIcon />, onPress: () => (setMenuFor(null), toggleSkip(ex)) },
+    { label: 'Remove exercise', icon: <TrTrashIcon size={22} color={CORAL} />, danger: true, onPress: () => (setMenuFor(null), removeExerciseConfirm(ex)) },
+  ];
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.topRow}>
         {workout.active ? (
           <>
-            <View style={styles.topSide}>
+            <View style={styles.topLeft}>
               {/* Minimise: the workout keeps running (timers, sets) and shows as a bar above the tab bar. */}
               <Pressable style={styles.iconBtnRound} onPress={minimize} accessibilityRole="button" accessibilityLabel="Minimise workout">
-                <TrChevDownIcon size={16} color={colors.text} />
+                <TrChevDownIcon size={18} color={colors.text} />
+              </Pressable>
+              <Pressable style={styles.iconBtnRound} onPress={() => setRestPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Rest timer">
+                <StopwatchIcon />
               </Pressable>
             </View>
-            <View style={styles.topCenter}>
-              <Text style={styles.elapsed}>{fmtClock(workout.seconds)}</Text>
-              <Text style={styles.topCaption}>WORKOUT</Text>
-            </View>
-            <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
-              <Pressable style={styles.finishBtn} onPress={handleFinish} accessibilityRole="button">
-                <Text style={styles.finishBtnText}>Finish</Text>
-              </Pressable>
-            </View>
+            <Pressable style={styles.finishBtn} onPress={handleFinish} accessibilityRole="button">
+              <Text style={styles.finishBtnText}>Finish</Text>
+            </Pressable>
           </>
         ) : (
           <Pressable style={styles.iconBtnRound} onPress={() => navigation.goBack()}>
@@ -323,18 +336,32 @@ export function SessionOverview() {
       </View>
 
       {workout.active && (
+        <View style={styles.clockBlock}>
+          <Text style={styles.clock}>{fmtClock(workout.seconds)}</Text>
+          <Text style={styles.clockCaption}>Workout time</Text>
+        </View>
+      )}
+
+      <View style={styles.titleRow}>
+        <Pressable style={{ flex: 1 }} onPress={openRename} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Rename workout ${activeSessionKey}`}>
+          <Text style={styles.h1} numberOfLines={1}>
+            {activeSessionKey}
+          </Text>
+          <Text style={styles.titleSub}>{subtitle}</Text>
+        </Pressable>
+        <Pressable style={[styles.editPill, editMode && styles.editPillOn]} onPress={() => setEditMode((m) => !m)} accessibilityRole="button">
+          <Text style={[styles.editPillText, editMode && { color: colors.onLight }]}>{editMode ? 'Done' : 'Edit'}</Text>
+        </Pressable>
+      </View>
+
+      {workout.active && (
         <View style={styles.progressWrap}>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
           </View>
-          <View style={styles.progressRow}>
-            <Text style={styles.progressText}>
-              <Text style={styles.progressStrong}>{doneSets}</Text> of {totalSetCount} sets
-            </Text>
-            <Text style={styles.progressText}>
-              {doneExercises} of {todayExercises.length} exercises
-            </Text>
-          </View>
+          <Text style={styles.progressText}>
+            {doneSets}/{totalSetCount} sets
+          </Text>
         </View>
       )}
 
@@ -344,213 +371,202 @@ export function SessionOverview() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
-        <View>
-          {!!kicker && <Text style={styles.kicker}>{kicker.toUpperCase()}</Text>}
-          <Pressable onPress={openRename} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Rename workout ${activeSessionKey}`}>
-            <Text style={styles.h1}>
-              {activeSessionKey} <Text style={styles.h1Sub}>· {sess.duration} min</Text>
-            </Text>
-          </Pressable>
-          {!workout.active && (
-            <Text style={styles.meta}>{[...sess.muscleGroups.map((m) => m.name), `${sess.exercises.length} exercises`].join(' · ')}</Text>
-          )}
-          <View style={styles.chipRow}>
+        {editMode ? (
+          <View style={{ gap: 12 }}>
+            <View style={styles.editHead}>
+              <Text style={styles.overline}>EXERCISES</Text>
+              <Text style={styles.editHint}>Hold and drag to reorder</Text>
+            </View>
+            <ReorderList
+              items={sess.exercises.map((e) => ({ id: e.id }))}
+              rowHeight={EDIT_ROW_H}
+              gap={12}
+              onReorder={(ids) => reorderExercises(activeSessionKey, ids)}
+              renderItem={(item, grip) => {
+                const ex = sess.exercises.find((e) => e.id === item.id);
+                if (!ex) return null;
+                return (
+                  <View style={[styles.editRow, skippedExercises.includes(ex.id) && { opacity: 0.55 }]}>
+                    {grip}
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.editName} numberOfLines={1}>
+                        {ex.name}
+                      </Text>
+                      <Text style={styles.exTarget} numberOfLines={1}>
+                        {targetLine(ex, false)}
+                      </Text>
+                    </View>
+                    <Pressable style={styles.moreBtn} onPress={() => setMenuFor(ex)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`More for ${ex.name}`}>
+                      <MoreDots />
+                    </Pressable>
+                  </View>
+                );
+              }}
+            />
+            <Pressable style={styles.addExBtn} onPress={() => openAddExercise(activeSessionKey)}>
+              <Text style={styles.addExBtnText}>+ Add exercise</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            {sess.exercises.map((ex) => {
+              const isExpanded = expandedExercises.includes(ex.id);
+              const rows = sets[ex.id] || [];
+              const doneCount = rows.filter((r) => r.done).length;
+              const totalSets = rows.length || ex.sets;
+              const lastTime = previousSets[ex.name.toLowerCase()];
+              const firstUndone = rows.findIndex((r) => !r.done);
+              const complete = rows.length > 0 && rows.every((r) => r.done);
+              const skipped = skippedExercises.includes(ex.id);
+              return (
+                <Swipeable
+                  key={ex.id}
+                  ref={(r) => {
+                    swipeRefs.current[`ex:${ex.id}`] = r;
+                  }}
+                  renderRightActions={() => (
+                    <Pressable style={styles.swipeDeleteEx} onPress={() => swipeDeleteExercise(ex)} accessibilityRole="button" accessibilityLabel={`Delete ${ex.name}`}>
+                      <TrTrashIcon size={20} color="#ededef" />
+                      <Text style={styles.swipeDeleteExText}>Delete</Text>
+                    </Pressable>
+                  )}
+                  rightThreshold={48}
+                  overshootRight={false}
+                >
+                  <Animated.View style={[styles.card, isExpanded && !skipped && styles.cardOpen, ((complete && !isExpanded) || skipped) && styles.cardDone]} layout={LinearTransition.duration(220)}>
+                    {/* Tap to open or close; the dots open the exercise's menu. */}
+                    <Pressable style={styles.cardHead} onPress={() => (skipped ? toggleSkip(ex) : toggleExpandExercise(ex.id))} accessibilityHint="Tap to open or close">
+                      <View style={{ flex: 1, gap: 3 }}>
+                        {ex.id === upNextId && <Text style={styles.upNext}>UP NEXT</Text>}
+                        <View style={styles.exNameRow}>
+                          {complete && <TrCheckIcon size={15} color={colors.green} />}
+                          <Text style={[styles.exName, isExpanded && styles.exNameOpen]} numberOfLines={1}>
+                            {ex.name}
+                          </Text>
+                        </View>
+                        <Text style={styles.exTarget} numberOfLines={2}>
+                          {targetLine(ex, isExpanded)}
+                        </Text>
+                      </View>
+                      <View style={styles.cardHeadRight}>
+                        {!isExpanded && !skipped && <Text style={styles.exCount}>{`${doneCount}/${totalSets}`}</Text>}
+                        <Pressable style={styles.moreBtn} onPress={() => setMenuFor(ex)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`More for ${ex.name}`}>
+                          <MoreDots />
+                        </Pressable>
+                      </View>
+                    </Pressable>
+                    {isExpanded && !skipped && (
+                      <Animated.View style={styles.cardBody} entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} layout={LinearTransition.duration(220)}>
+                        {rows.length ? (
+                          <>
+                            <View style={styles.setHead}>
+                              <Text style={[styles.setHeadText, styles.colSet]}>SET</Text>
+                              <Text style={[styles.setHeadText, styles.colPrev]}>PREVIOUS</Text>
+                              <Text style={[styles.setHeadText, styles.colInput]}>{weightUnitLabel(unitSystem).toUpperCase()}</Text>
+                              <Text style={[styles.setHeadText, styles.colInput]}>REPS</Text>
+                              <View style={styles.colCheck} />
+                            </View>
+                            {rows.map((row, i) => {
+                              // Set N shows what set N was last time; past the number of sets done
+                              // last time, it shows last time's final set rather than a dash.
+                              const prev = lastTime ? (lastTime.sets[i] ?? lastTime.sets[lastTime.sets.length - 1]) : undefined;
+                              const prevText = prev ? `${weightValueAuto(prev.weight, unitSystem)} × ${prev.reps}` : ex.previous ? fmtWeightAuto(ex.previous, unitSystem) : '—';
+                              // The set you're on: the first one not checked off yet (or one just added).
+                              const isCurrent = !row.done && (i === firstUndone || !!row.fresh);
+                              const valueColor = row.done ? colors.neutral500 : isCurrent || row.touched ? colors.text : colors.neutral500;
+                              const best = bestWeight[ex.name.toLowerCase()] ?? 0;
+                              const isPR = best > 0 && row.weight > best && row.reps > 0 && (row.done || !!row.touched);
+                              return (
+                                <Swipeable
+                                  key={i}
+                                  ref={(r) => {
+                                    swipeRefs.current[`${ex.id}:${i}`] = r;
+                                  }}
+                                  renderRightActions={() => (
+                                    <Pressable style={styles.swipeDelete} onPress={() => deleteSet(ex.id, i)} accessibilityRole="button" accessibilityLabel={`Delete set ${i + 1}`}>
+                                      <TrTrashIcon size={19} color="#ededef" />
+                                    </Pressable>
+                                  )}
+                                  rightThreshold={36}
+                                  overshootRight={false}
+                                >
+                                <View style={[styles.setRow, row.done && styles.setRowDone]}>
+                                  <View style={styles.colSet}>
+                                    <Text style={[styles.setNum, row.done && styles.setNumDone]}>{i + 1}</Text>
+                                  </View>
+                                  <Text style={[styles.setPrev, styles.colPrev]} numberOfLines={1} adjustsFontSizeToFit>
+                                    {prevText}
+                                  </Text>
+                                  <View style={[styles.numBox, styles.colInput, row.done && styles.numBoxDone, isCurrent && styles.numBoxCurrent]}>
+                                    <NumField
+                                      style={[styles.numInput, { color: valueColor }]}
+                                      editable={!row.done}
+                                      value={row.weight}
+                                      toText={(kg) => weightValueAuto(kg, unitSystem)}
+                                      onChange={(n) => updateSet(ex.id, i, 'weight', weightToKg(n, unitSystem))}
+                                      autoFocus={focusSetKey === `${ex.id}:${i}`}
+                                      onFocused={clearFocusSet}
+                                    />
+                                    {isPR && (
+                                      <View style={styles.pr}>
+                                        <Text style={styles.prText}>PR</Text>
+                                      </View>
+                                    )}
+                                  </View>
+                                  <View style={[styles.numBox, styles.colInput, row.done && styles.numBoxDone, isCurrent && styles.numBoxCurrent]}>
+                                    <NumField
+                                      style={[styles.numInput, { color: valueColor }]}
+                                      editable={!row.done}
+                                      value={row.reps}
+                                      toText={(n) => String(n)}
+                                      onChange={(n) => updateSet(ex.id, i, 'reps', Math.round(n))}
+                                    />
+                                  </View>
+                                  <Pressable
+                                    style={[styles.setCheck, styles.colCheck, row.done && styles.setCheckDone]}
+                                    onPress={() => toggleSetDone(ex.id, i)}
+                                    hitSlop={6}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={row.done ? `Mark set ${i + 1} not done` : `Mark set ${i + 1} done`}
+                                  >
+                                    {row.done && <TrCheckIcon size={17} color={colors.bg} />}
+                                  </Pressable>
+                                </View>
+                                </Swipeable>
+                              );
+                            })}
+                          </>
+                        ) : lastTime ? (
+                          // Nothing logged yet today: show what was done last time, so it's in
+                          // view before the first set is added.
+                          <View style={styles.lastTimeBox}>
+                            <Text style={styles.lastTimeLabel}>LAST TIME</Text>
+                            <Text style={styles.lastTimeText}>
+                              {lastTime.sets.map((st) => `${weightValueAuto(st.weight, unitSystem)}${weightUnitLabel(unitSystem)} × ${st.reps}`).join('   ·   ')}
+                            </Text>
+                          </View>
+                        ) : (
+                          <Text style={styles.noSets}>No sets logged yet.</Text>
+                        )}
+                        <Pressable style={styles.addSetBtn} onPress={() => addSetTo(ex.id)}>
+                          <Text style={styles.addSetText}>+ Add set</Text>
+                        </Pressable>
+                      </Animated.View>
+                    )}
+                  </Animated.View>
+                </Swipeable>
+              );
+            })}
+            <Pressable style={styles.addExBtn} onPress={() => openAddExercise(activeSessionKey)}>
+              <Text style={styles.addExBtnText}>+ Add exercise</Text>
+            </Pressable>
             {workout.active && (
-              <Pressable style={styles.restChip} onPress={() => setRestPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Choose the rest time">
-                <TrHistoryIcon size={14} color={colors.muted} />
-                <Text style={styles.restChipText}>Rest {fmtClock(restTimer.duration)}</Text>
-              </Pressable>
-            )}
-            {sess.exercises.length > 1 && (
-              <Pressable style={styles.restChip} onPress={() => setArrangeOpen(true)} accessibilityRole="button" accessibilityLabel="Reorder or skip exercises">
-                <TrSlidersIcon size={14} color={colors.muted} />
-                <Text style={styles.restChipText}>Arrange</Text>
+              <Pressable onPress={handleCancel} style={styles.discardBtn} hitSlop={6}>
+                <Text style={styles.discardText}>Discard workout</Text>
               </Pressable>
             )}
           </View>
-        </View>
-
-        <View style={{ gap: 10 }}>
-          {sess.exercises.map((ex) => {
-            const isExpanded = expandedExercises.includes(ex.id);
-            const rows = sets[ex.id] || [];
-            const doneCount = rows.filter((r) => r.done).length;
-            const totalSets = rows.length || ex.sets;
-            const lastTime = previousSets[ex.name.toLowerCase()];
-            const firstUndone = rows.findIndex((r) => !r.done);
-            const complete = rows.length > 0 && rows.every((r) => r.done);
-            const skipped = skippedExercises.includes(ex.id);
-            return (
-              <Swipeable
-                key={ex.id}
-                ref={(r) => {
-                  swipeRefs.current[`ex:${ex.id}`] = r;
-                }}
-                renderRightActions={() => (
-                  <Pressable style={styles.swipeDeleteEx} onPress={() => swipeDeleteExercise(ex)} accessibilityRole="button" accessibilityLabel={`Delete ${ex.name}`}>
-                    <TrTrashIcon size={20} color="#ededef" />
-                    <Text style={styles.swipeDeleteExText}>Delete</Text>
-                  </Pressable>
-                )}
-                rightThreshold={48}
-                overshootRight={false}
-              >
-              <Animated.View style={[styles.card, isExpanded && !skipped && styles.cardOpen, ((complete && !isExpanded) || skipped) && styles.cardDone]} layout={LinearTransition.duration(220)}>
-                {/* Tap to open or close; hold for View progress, Swap and Remove. */}
-                <Pressable
-                  style={styles.cardHead}
-                  onPress={() => (skipped ? toggleSkip(ex) : toggleExpandExercise(ex.id))}
-                  onLongPress={() => openExerciseMenu(ex)}
-                  delayLongPress={450}
-                  accessibilityHint="Hold for more options"
-                >
-                  <View style={{ flex: 1, gap: 3 }}>
-                    {ex.id === upNextId && <Text style={styles.upNext}>UP NEXT</Text>}
-                    <View style={styles.exNameRow}>
-                      {complete && <TrCheckIcon size={15} color={colors.green} />}
-                      <Text style={[styles.exName, isExpanded && styles.exNameOpen]} numberOfLines={1}>
-                        {ex.name}
-                      </Text>
-                      <Pressable hitSlop={10} onPress={() => setInfoName(ex.name)} style={styles.infoBtn} accessibilityRole="button" accessibilityLabel={`How to do ${ex.name}`}>
-                        <TrInfoIcon size={16} color={colors.neutral500} />
-                      </Pressable>
-                    </View>
-                    {/* What the program asks for this week, and the weight used last time */}
-                    {(() => {
-                      if (skipped) return null;
-                      const t = liftTarget(programPlan, activeSessionKey, ex.name);
-                      const lastKg = lastTime?.sets[0]?.weight ?? ex.previous;
-                      const line = [
-                        t ? `${t.sets} × ${t.reps}` : `${totalSets} ${totalSets === 1 ? 'set' : 'sets'}`,
-                        ...(lastKg && !isExpanded ? [`last ${fmtWeightAuto(lastKg, unitSystem)}`] : []),
-                        ...(t?.note ? [t.note] : []),
-                      ].join(' · ');
-                      return (
-                        <Text style={styles.exTarget} numberOfLines={2}>
-                          {line}
-                        </Text>
-                      );
-                    })()}
-                  </View>
-                  <View style={styles.cardHeadRight}>
-                    {skipped ? (
-                      <Text style={styles.exCount}>Off today · tap to turn on</Text>
-                    ) : (
-                      <Text style={styles.exCount}>{isExpanded ? `${doneCount} of ${totalSets} sets` : `${doneCount}/${totalSets}`}</Text>
-                    )}
-                  </View>
-                </Pressable>
-                {isExpanded && !skipped && (
-                  <Animated.View style={styles.cardBody} entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)} layout={LinearTransition.duration(220)}>
-                    {rows.length ? (
-                      <>
-                        <View style={styles.setHead}>
-                          <Text style={[styles.setHeadText, styles.colSet]}>SET</Text>
-                          <Text style={[styles.setHeadText, styles.colPrev]}>PREVIOUS</Text>
-                          <Text style={[styles.setHeadText, styles.colInput]}>{weightUnitLabel(unitSystem).toUpperCase()}</Text>
-                          <Text style={[styles.setHeadText, styles.colInput]}>REPS</Text>
-                          <View style={styles.colCheck} />
-                        </View>
-                        {rows.map((row, i) => {
-                          // Set N shows what set N was last time; past the number of sets done
-                          // last time, it shows last time's final set rather than a dash.
-                          const prev = lastTime ? (lastTime.sets[i] ?? lastTime.sets[lastTime.sets.length - 1]) : undefined;
-                          const prevText = prev ? `${weightValueAuto(prev.weight, unitSystem)} × ${prev.reps}` : ex.previous ? fmtWeightAuto(ex.previous, unitSystem) : '—';
-                          // The set you're on: the first one not checked off yet (or one just added).
-                          const isCurrent = !row.done && (i === firstUndone || !!row.fresh);
-                          const valueColor = row.done ? colors.neutral500 : isCurrent || row.touched ? colors.text : colors.neutral500;
-                          const best = bestWeight[ex.name.toLowerCase()] ?? 0;
-                          const isPR = best > 0 && row.weight > best && row.reps > 0 && (row.done || !!row.touched);
-                          return (
-                            <Swipeable
-                              key={i}
-                              ref={(r) => {
-                                swipeRefs.current[`${ex.id}:${i}`] = r;
-                              }}
-                              renderRightActions={() => (
-                                <Pressable style={styles.swipeDelete} onPress={() => deleteSet(ex.id, i)} accessibilityRole="button" accessibilityLabel={`Delete set ${i + 1}`}>
-                                  <TrTrashIcon size={19} color="#ededef" />
-                                </Pressable>
-                              )}
-                              rightThreshold={36}
-                              overshootRight={false}
-                            >
-                            <View style={[styles.setRow, row.done && styles.setRowDone]}>
-                              <View style={styles.colSet}>
-                                <Text style={[styles.setNum, row.done && styles.setNumDone]}>{i + 1}</Text>
-                              </View>
-                              <Text style={[styles.setPrev, styles.colPrev]} numberOfLines={1} adjustsFontSizeToFit>
-                                {prevText}
-                              </Text>
-                              <View style={[styles.numBox, styles.colInput, row.done && styles.numBoxDone, isCurrent && styles.numBoxCurrent]}>
-                                <NumField
-                                  style={[styles.numInput, { color: valueColor }]}
-                                  editable={!row.done}
-                                  value={row.weight}
-                                  toText={(kg) => weightValueAuto(kg, unitSystem)}
-                                  onChange={(n) => updateSet(ex.id, i, 'weight', weightToKg(n, unitSystem))}
-                                  autoFocus={focusSetKey === `${ex.id}:${i}`}
-                                  onFocused={clearFocusSet}
-                                />
-                                {isPR && (
-                                  <View style={styles.pr}>
-                                    <Text style={styles.prText}>PR</Text>
-                                  </View>
-                                )}
-                              </View>
-                              <View style={[styles.numBox, styles.colInput, row.done && styles.numBoxDone, isCurrent && styles.numBoxCurrent]}>
-                                <NumField
-                                  style={[styles.numInput, { color: valueColor }]}
-                                  editable={!row.done}
-                                  value={row.reps}
-                                  toText={(n) => String(n)}
-                                  onChange={(n) => updateSet(ex.id, i, 'reps', Math.round(n))}
-                                />
-                              </View>
-                              <Pressable
-                                style={[styles.setCheck, styles.colCheck, row.done && styles.setCheckDone]}
-                                onPress={() => toggleSetDone(ex.id, i)}
-                                hitSlop={6}
-                                accessibilityRole="button"
-                                accessibilityLabel={row.done ? `Mark set ${i + 1} not done` : `Mark set ${i + 1} done`}
-                              >
-                                {row.done && <TrCheckIcon size={17} color={colors.bg} />}
-                              </Pressable>
-                            </View>
-                            </Swipeable>
-                          );
-                        })}
-                      </>
-                    ) : lastTime ? (
-                      // Nothing logged yet today: show what was done last time, so it's in
-                      // view before the first set is added.
-                      <View style={styles.lastTimeBox}>
-                        <Text style={styles.lastTimeLabel}>LAST TIME</Text>
-                        <Text style={styles.lastTimeText}>
-                          {lastTime.sets.map((st) => `${weightValueAuto(st.weight, unitSystem)}${weightUnitLabel(unitSystem)} × ${st.reps}`).join('   ·   ')}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.noSets}>No sets logged yet.</Text>
-                    )}
-                    <Pressable style={styles.addSetBtn} onPress={() => addSetTo(ex.id)}>
-                      <Text style={styles.addSetText}>+ Add set</Text>
-                    </Pressable>
-                  </Animated.View>
-                )}
-              </Animated.View>
-              </Swipeable>
-            );
-          })}
-          <Pressable style={styles.addExBtn} onPress={() => openAddExercise(activeSessionKey)}>
-            <Text style={styles.addExBtnText}>+ Add exercise</Text>
-          </Pressable>
-          {workout.active && (
-            <Pressable onPress={handleCancel} style={styles.discardBtn} hitSlop={6}>
-              <Text style={styles.discardText}>Discard workout</Text>
-            </Pressable>
-          )}
-        </View>
+        )}
       </ScrollView>
 
       {!workout.active && (
@@ -590,44 +606,8 @@ export function SessionOverview() {
 
       <SwapExerciseSheet />
       <AddExerciseSheet />
-      <ArrangeExercisesSheet sessionKey={activeSessionKey} visible={arrangeOpen} onClose={() => setArrangeOpen(false)} />
-
-      <Sheet visible={restPickerOpen} onClose={() => setRestPickerOpen(false)} title="Rest time" zIndex={60}>
-        <View style={styles.choiceRow}>
-          {REST_CHOICES.map((secs) => {
-            const selected = restTimer.duration === secs;
-            return (
-              <Pressable key={secs} style={[styles.choice, selected && styles.choiceOn]} onPress={() => selectRestPreset(secs)} disabled={restBusy}>
-                <Text style={[styles.choiceText, selected && styles.choiceTextOn]}>{fmtClock(secs)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <View style={styles.stepper}>
-          <Pressable style={styles.stepBtn} onPress={() => adjustRestTimer(-15)} disabled={restBusy} hitSlop={6} accessibilityLabel="15 seconds shorter">
-            <Text style={styles.stepGlyph}>–</Text>
-          </Pressable>
-          <Text style={styles.stepValue}>{fmtClock(restTimer.duration)}</Text>
-          <Pressable style={styles.stepBtn} onPress={() => adjustRestTimer(15)} disabled={restBusy} hitSlop={6} accessibilityLabel="15 seconds longer">
-            <Text style={styles.stepGlyph}>+</Text>
-          </Pressable>
-        </View>
-        {restBusy && <Text style={styles.pickerNote}>Pause or skip the running rest to change its length.</Text>}
-        {restTimer.status === 'idle' && (
-          <Pressable
-            style={styles.ghostWide}
-            onPress={() => {
-              startRestTimer();
-              setRestPickerOpen(false);
-            }}
-          >
-            <Text style={styles.ghostBtnText}>Start a rest now</Text>
-          </Pressable>
-        )}
-        <Pressable style={styles.renameSave} onPress={() => setRestPickerOpen(false)}>
-          <Text style={styles.renameSaveText}>Done</Text>
-        </Pressable>
-      </Sheet>
+      <RestTimerModal visible={restPickerOpen} onClose={() => setRestPickerOpen(false)} exerciseName={current?.name ?? null} />
+      <ActionSheetCard visible={!!menuFor} title={menuFor?.name ?? ''} subtitle={menuFor ? targetLine(menuFor, false) : undefined} actions={menuFor ? menuActions(menuFor) : []} onCancel={() => setMenuFor(null)} />
 
       <ExerciseInfoSheet exerciseName={infoName} onClose={() => setInfoName(null)} />
 
@@ -653,6 +633,33 @@ export function SessionOverview() {
         </Pressable>
       </Sheet>
     </SafeAreaView>
+  );
+}
+
+function MoreDots() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill={colors.muted}>
+      <Circle cx={5} cy={12} r={1.8} />
+      <Circle cx={12} cy={12} r={1.8} />
+      <Circle cx={19} cy={12} r={1.8} />
+    </Svg>
+  );
+}
+
+function StopwatchIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={13.5} r={7.5} />
+      <Path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6M18.5 6.5l1.2-1.2" />
+    </Svg>
+  );
+}
+
+function SkipIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5 5l10 7-10 7zM19 5v14" />
+    </Svg>
   );
 }
 
@@ -708,6 +715,21 @@ function NumField({
 }
 
 const styles = StyleSheet.create({
+  topLeft: { flexDirection: 'row', gap: 10 },
+  clockBlock: { alignItems: 'center', marginTop: 6 },
+  clock: { fontFamily: fonts.bold, fontSize: 64, lineHeight: 70, letterSpacing: -2, color: colors.text, fontVariant: ['tabular-nums'] },
+  clockCaption: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, marginTop: 16 },
+  titleSub: { fontFamily: fonts.regular, fontSize: 15, color: colors.muted, marginTop: 2 },
+  editPill: { height: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  editPillOn: { backgroundColor: colors.text },
+  editPillText: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  overline: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.6, color: colors.muted },
+  editHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editHint: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
+  editRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 14, borderRadius: 26, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  editName: { fontFamily: fonts.semiBold, fontSize: 20, color: colors.text },
+  moreBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   kicker: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.4, color: colors.muted, marginBottom: 6 },
   h1Sub: { fontFamily: fonts.medium, fontSize: 17, letterSpacing: 0, color: colors.subtle },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -733,7 +755,7 @@ const styles = StyleSheet.create({
   topCaption: { fontFamily: fonts.medium, fontSize: 11, letterSpacing: 1.6, color: colors.neutral500 },
   finishBtn: { height: 40, paddingHorizontal: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   finishBtnText: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
-  iconBtnRound: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  iconBtnRound: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 24, gap: 22 },
   h1: { fontFamily: fonts.bold, fontSize: 34, letterSpacing: -1, color: colors.text, lineHeight: 37 },
   meta: { fontSize: 14, color: colors.neutral500, marginTop: 6, fontFamily: fonts.regular },
@@ -745,10 +767,10 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 24, overflow: 'hidden' },
   cardOpen: { backgroundColor: colors.card },
   cardDone: { opacity: 0.6 },
-  progressWrap: { paddingHorizontal: 20, paddingTop: 10, gap: 6 },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
+  progressWrap: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14 },
+  progressTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: 'hidden' },
   progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.green },
-  progressText: { fontSize: 12, color: colors.muted, fontFamily: fonts.regular },
+  progressText: { fontSize: 14, color: colors.muted, fontFamily: fonts.regular, fontVariant: ['tabular-nums'] },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   cardHeadRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   exNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

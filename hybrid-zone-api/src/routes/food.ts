@@ -144,6 +144,25 @@ export async function foodRoutes(app: FastifyInstance) {
     reply.send(log);
   });
 
+  // Change the portion (or meal) of something already logged.
+  app.patch('/food-logs/:id', async (request, reply) => {
+    const user = await requireUser(request, reply);
+    if (!user) return;
+    const { id } = request.params as { id: string };
+    const parsed = foodLogSchema.pick({ meal: true, amount: true, grams: true, kcal: true, protein: true, carbs: true, fat: true }).partial().safeParse(request.body);
+    if (!parsed.success) {
+      reply.code(400).send({ error: parsed.error.flatten() });
+      return;
+    }
+    await prisma.foodLog.updateMany({ where: { id, userId: user.id }, data: parsed.data });
+    const log = await prisma.foodLog.findFirst({ where: { id, userId: user.id } });
+    if (!log) {
+      reply.code(404).send({ error: 'Not found' });
+      return;
+    }
+    reply.send(log);
+  });
+
   app.delete('/food-logs/:id', async (request, reply) => {
     const user = await requireUser(request, reply);
     if (!user) return;

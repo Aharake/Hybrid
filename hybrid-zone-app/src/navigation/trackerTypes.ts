@@ -15,6 +15,7 @@ export type TrackerStackParamList = {
   AccountTab: undefined;
   CustomWorkout: undefined;
   ProgramEditor: undefined;
+  EditWorkout: { sessionKey: string };
   AnalyticsHub: undefined;
   Progress: undefined;
   AchievementsHub: undefined;
@@ -37,7 +38,6 @@ export type TrackerStackParamList = {
   BlockDetail: undefined;
   YourProgram: undefined;
   RunProgram: undefined;
-  RepeatWorkout: undefined;
 };
 
 // Account is no longer a tab: it opens from the round "A" button on Home. Food

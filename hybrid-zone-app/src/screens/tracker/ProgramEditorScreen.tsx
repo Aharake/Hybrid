@@ -1,252 +1,260 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, radius, typography } from '@/theme/trackerTokens';
-import { TrCheckIcon, TrTrashIcon, XIcon } from '@/icons';
-import { DAY_LABELS, DayLabel } from '@/engine/calendar';
-import { useTrackerStore, SPLIT_TEMPLATES } from '@/store/trackerStore';
-import { CustomSessionExerciseSheet } from '@/components/tracker/CustomSessionExerciseSheet';
+import { ConfirmDeleteCard } from '@/components/tracker/ConfirmDeleteCard';
+import { ReorderList } from '@/components/tracker/ReorderList';
+import { NavRunIcon, NavWorkoutIcon, TrChevLeftIcon, TrChevRightIcon, TrPencilIcon, TrPlusIcon, TrTrashIcon } from '@/icons';
+import { colors, fonts } from '@/theme/trackerTokens';
+import { DAY_FULL_MAP, DAY_LABELS, FULL_TO_DAY_LABEL, type DayLabel } from '@/engine/calendar';
+import { isBuiltin } from '@/engine/programEngine';
+import { useTrackerStore } from '@/store/trackerStore';
+import { useProgramInfo, useProgramStore } from '@/hooks/useProgramInfo';
 import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 
-// Reached from Home's "Edit Program" / Strength's "Edit" links. Replaces the
-// whole recurring program at once: pick a preset split (or build custom
-// sessions from scratch), assign each session a day, and pick run days.
+const GOAL: Record<string, string> = { hybrid: 'Hybrid', muscle_gain: 'Hypertrophy', strength: 'Strength', hyrox: 'Race prep', fat_loss: 'Fat loss', custom: 'Your own' };
+const ROW_H = 84;
+
+// Edit program: your workouts and which days they sit on. Changes apply as you make them;
+// Save just closes the screen.
 export function ProgramEditorScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const {
-    programEdit,
-    selectSplitTemplate,
-    setNewSessionNameInput,
-    addCustomSession,
-    removeCustomSession,
-    openCustomSessionExercisePicker,
-    removeExerciseFromCustomSession,
-    adjustCustomExerciseSets,
-    assignSessionDay,
-    toggleRunDay,
-    saveProgramConfig,
-    closeProgramEditor,
-  } = useTrackerStore();
+  const { sessions, runSessions, workout, createCustomSession, deleteSession, reorderSessions } = useTrackerStore();
+  const { meta, setMeta, update } = useProgramStore();
+  const info = useProgramInfo();
+  const [name, setName] = useState(info.name);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const asked = useRef(false);
 
-  if (!programEdit) return null;
-  const isCustom = programEdit.splitKey === 'custom';
-  const template = isCustom ? null : SPLIT_TEMPLATES[programEdit.splitKey];
-  const sessionNames = isCustom ? Object.keys(programEdit.customSessions) : Object.keys(template!.sessions);
-  const allAssignedDays = Object.values(programEdit.dayAssignments);
-  // Sessions without a day are dropped on save, so at least one needs a day —
-  // otherwise saving would leave the user with an empty program.
-  const canSave = sessionNames.some((n) => programEdit.dayAssignments[n]);
-  const droppedCount = sessionNames.filter((n) => !programEdit.dayAssignments[n]).length;
+  // A running workout is tied to the plan, and a built-in program would put deleted or
+  // renamed workouts back each week: so say so before anything can be edited.
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    if (workout.active) {
+      Alert.alert('Finish your workout first', 'You can edit your program once the workout in progress is saved or discarded.', [{ text: 'OK', onPress: () => navigation.goBack() }], { cancelable: false });
+      return;
+    }
+    if (isBuiltin(meta?.id)) {
+      const keep = info.name;
+      Alert.alert(
+        'Edit this program?',
+        `Changes you make here stay. ${keep} stops following its week-by-week plan (sets, weights, deload weeks) and becomes your own program. Your history is kept.`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => navigation.goBack() },
+          {
+            text: 'Edit',
+            onPress: () => {
+              setMeta('custom');
+              update({ name: keep });
+            },
+          },
+        ],
+        { cancelable: false },
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleClose = () => {
-    closeProgramEditor();
-    navigation.goBack();
+  const keys = Object.keys(sessions);
+  const dayLifts = (d: DayLabel) => keys.filter((k) => sessions[k].day === DAY_FULL_MAP[d] && !sessions[k].paused);
+  const strip = DAY_LABELS.map((d) => ({ d, lift: dayLifts(d).length > 0, run: !!runSessions[d] && !runSessions[d]?.paused }));
+  const liftDays = strip.filter((x) => x.lift).length;
+  const runDays = strip.filter((x) => x.run).length;
+  const restDays = strip.filter((x) => !x.lift && !x.run).length;
+
+  const commitName = () => {
+    const next = name.trim();
+    if (!next) {
+      setName(info.name);
+      return;
+    }
+    if (next === info.name) return;
+    if (!meta) setMeta('custom');
+    update({ name: next });
   };
-  const handleSave = () => {
-    saveProgramConfig();
-    navigation.goBack();
+
+  const addWorkout = () => {
+    commitName();
+    let label = 'New workout';
+    for (let n = 2; sessions[label]; n += 1) label = `New workout ${n}`;
+    const key = createCustomSession(label, []);
+    navigation.navigate('EditWorkout', { sessionKey: key });
   };
+
+  const items = useMemo(() => keys.map((k) => ({ id: k })), [keys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const doomed = confirm ? sessions[confirm] : null;
+  const rest = doomed ? (FULL_TO_DAY_LABEL[doomed.day] && !runSessions[FULL_TO_DAY_LABEL[doomed.day]] ? `${doomed.day} becomes a rest day. ` : '') : '';
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.topRow}>
-        <Pressable style={styles.iconBtnRound} onPress={handleClose}>
-          <XIcon size={14} color={colors.text} />
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <View style={styles.top}>
+        <Pressable
+          style={styles.round}
+          onPress={() => {
+            commitName();
+            navigation.goBack();
+          }}
+          accessibilityLabel="Back"
+        >
+          <TrChevLeftIcon size={16} color={colors.text} />
         </Pressable>
-        <Text style={styles.topTitle}>Edit Program</Text>
-        <View style={{ width: 34 }} />
+        <Text style={styles.topTitle}>Edit program</Text>
+        <Pressable
+          style={styles.save}
+          onPress={() => {
+            commitName();
+            navigation.goBack();
+          }}
+          accessibilityRole="button"
+        >
+          <Text style={styles.saveText}>Save</Text>
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <View>
-          <Text style={[typography.sectionTitle, { marginBottom: 4 }]}>Choose Your Split</Text>
-          <Text style={styles.hint}>The app rebuilds your schedule and sessions to match</Text>
-          <View style={{ gap: 8 }}>
-            {Object.keys(SPLIT_TEMPLATES).map((key) => {
-              const t = SPLIT_TEMPLATES[key];
-              const active = programEdit.splitKey === key;
-              return (
-                <Pressable key={key} style={[styles.splitOption, active && styles.splitOptionActive]} onPress={() => selectSplitTemplate(key)}>
-                  <View>
-                    <Text style={[styles.splitName, active && styles.splitNameActive]}>{t.name}</Text>
-                    <Text style={[styles.splitSub, active && styles.splitSubActive]}>{Object.keys(t.sessions).length} strength days/week</Text>
-                  </View>
-                  {active && <TrCheckIcon size={14} color={colors.bg} />}
-                </Pressable>
-              );
-            })}
-            <Pressable style={[styles.splitOption, isCustom && styles.splitOptionActive]} onPress={() => selectSplitTemplate('custom')}>
-              <View>
-                <Text style={[styles.splitName, isCustom && styles.splitNameActive]}>Custom</Text>
-                <Text style={[styles.splitSub, isCustom && styles.splitSubActive]}>Build your own sessions from scratch</Text>
+        <Text style={styles.overline}>PROGRAM NAME</Text>
+        <View style={styles.nameBox}>
+          <TextInput style={styles.nameInput} value={name} onChangeText={setName} onBlur={commitName} maxLength={40} returnKeyType="done" onSubmitEditing={commitName} placeholder="Name your program" placeholderTextColor={colors.neutral500} />
+          <TrPencilIcon size={16} color={colors.muted} />
+        </View>
+
+        <View style={styles.facts}>
+          <View style={styles.fact}>
+            <Text style={styles.factLabel}>Length</Text>
+            <Text style={styles.factValue}>{info.weeks ? `${info.weeks} weeks` : 'Ongoing'}</Text>
+          </View>
+          <View style={styles.fact}>
+            <Text style={styles.factLabel}>Goal</Text>
+            <Text style={styles.factValue}>{GOAL[meta?.id ?? 'custom'] ?? 'Your own'}</Text>
+          </View>
+        </View>
+
+        <View style={styles.sectionHead}>
+          <Text style={styles.overline}>YOUR WEEK</Text>
+          <Text style={styles.counts}>
+            {liftDays} {liftDays === 1 ? 'lift' : 'lifts'} · {runDays} {runDays === 1 ? 'run' : 'runs'} · {restDays} rest
+          </Text>
+        </View>
+        <View style={styles.strip}>
+          {strip.map(({ d, lift, run }) => (
+            <View key={d} style={styles.stripCol}>
+              <Text style={styles.stripDay}>{d[0]}</Text>
+              <View style={[styles.tile, lift && styles.tileLift, !lift && run && styles.tileRun]}>
+                {lift ? <NavWorkoutIcon size={18} color={colors.strength} /> : run ? <NavRunIcon size={18} color={colors.running} /> : <View style={styles.dash} />}
+                {lift && run && <View style={styles.runDot} />}
               </View>
-              {isCustom && <TrCheckIcon size={14} color={colors.bg} />}
-            </Pressable>
-          </View>
+            </View>
+          ))}
+        </View>
+        <View style={styles.note}>
+          <View style={styles.noteDot} />
+          <Text style={styles.noteText}>Run days come from your run program</Text>
         </View>
 
-        {isCustom && (
-          <View>
-            <Text style={[typography.sectionTitle, { marginBottom: 4 }]}>Build Your Sessions</Text>
-            <Text style={styles.hint}>Name each session, then add exercises to it</Text>
-            <View style={{ gap: 10 }}>
-              {sessionNames.map((name) => {
-                const sess = programEdit.customSessions[name];
-                return (
-                  <View key={name} style={styles.sessCard}>
-                    <View style={styles.sessCardHead}>
-                      <Text style={styles.sessCardName}>{name}</Text>
-                      <Pressable style={styles.smallIconBtn} onPress={() => removeCustomSession(name)}>
-                        <XIcon size={12} color={colors.text} />
-                      </Pressable>
-                    </View>
-                    <Text style={styles.sessCardMeta}>
-                      {sess.exercises.length} exercise{sess.exercises.length === 1 ? '' : 's'}
+        <View style={styles.sectionHead}>
+          <Text style={styles.overline}>WORKOUTS</Text>
+          <Text style={styles.counts}>Hold to reorder</Text>
+        </View>
+        <ReorderList
+          items={items}
+          rowHeight={ROW_H}
+          gap={10}
+          // Only workouts that have a day trade places; one with no day has none to give.
+          onReorder={(ids) => reorderSessions(ids.filter((id) => sessions[id] && sessions[id].day !== 'Unscheduled'))}
+          renderItem={(item, grip) => {
+            const s = sessions[item.id];
+            if (!s) return null;
+            const day = FULL_TO_DAY_LABEL[s.day];
+            const names = s.exercises.map((e) => e.name).join(', ');
+            return (
+              <View style={styles.row}>
+                {grip}
+                <Pressable style={styles.rowBody} onPress={() => navigation.navigate('EditWorkout', { sessionKey: item.id })} accessibilityRole="button" accessibilityLabel={`Edit ${item.id}`}>
+                  <View style={styles.rowTitle}>
+                    <Text style={styles.rowName} numberOfLines={1}>
+                      {item.id}
                     </Text>
-                    {sess.exercises.length > 0 && (
-                      <View style={{ gap: 6, marginTop: 10 }}>
-                        {sess.exercises.map((ex) => (
-                          <View key={ex.id} style={styles.exRow}>
-                            <Text style={styles.exRowName}>{ex.name}</Text>
-                            <View style={styles.exRowControls}>
-                              <Pressable style={styles.miniBtn} onPress={() => adjustCustomExerciseSets(name, ex.id, -1)}>
-                                <Text style={styles.miniBtnText}>–</Text>
-                              </Pressable>
-                              <Text style={styles.exRowSets}>
-                                {ex.sets} set{ex.sets === 1 ? '' : 's'}
-                              </Text>
-                              <Pressable style={styles.miniBtn} onPress={() => adjustCustomExerciseSets(name, ex.id, 1)}>
-                                <Text style={styles.miniBtnText}>+</Text>
-                              </Pressable>
-                            </View>
-                            <Pressable hitSlop={8} onPress={() => removeExerciseFromCustomSession(name, ex.id)}>
-                              <TrTrashIcon size={13} color={colors.neutral500} />
-                            </Pressable>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                    <Text style={styles.link} onPress={() => openCustomSessionExercisePicker(name)}>
-                      + Add Exercise
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <View style={styles.newSessRow}>
-              <TextInput
-                style={styles.newSessInput}
-                placeholder="Session name, e.g. Leg Day A"
-                placeholderTextColor={colors.neutral500}
-                value={programEdit.newSessionNameInput}
-                onChangeText={setNewSessionNameInput}
-              />
-              <Pressable style={styles.addSessBtn} onPress={addCustomSession}>
-                <Text style={styles.addSessBtnText}>Add</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {sessionNames.length > 0 && (
-          <View>
-            <Text style={[typography.sectionTitle, { marginBottom: 4 }]}>Assign Training Days</Text>
-            <Text style={styles.hint}>Tap a day for each session — one strength session per day</Text>
-            <View style={{ gap: 14 }}>
-              {sessionNames.map((sessName) => {
-                const assignedDay = programEdit.dayAssignments[sessName];
-                return (
-                  <View key={sessName}>
-                    <Text style={styles.dayAssignLabel}>{sessName}</Text>
-                    <View style={styles.dayChipRow}>
-                      {DAY_LABELS.map((d) => {
-                        const on = assignedDay === d;
-                        const takenByOther = allAssignedDays.includes(d) && !on;
-                        return (
-                          <Pressable
-                            key={d}
-                            disabled={takenByOther}
-                            style={[styles.dayChip, on && styles.dayChipActive]}
-                            onPress={() => assignSessionDay(sessName, d)}
-                          >
-                            <Text style={[styles.dayChipText, on && styles.dayChipTextActive, takenByOther && styles.dayChipTextDisabled]}>{d[0]}</Text>
-                          </Pressable>
-                        );
-                      })}
+                    <View style={[styles.dayPill, !day && styles.dayPillOff]}>
+                      <Text style={[styles.dayPillText, !day && { color: colors.muted }]}>{day ?? 'No day'}</Text>
                     </View>
                   </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        <View>
-          <Text style={[typography.sectionTitle, { marginBottom: 4 }]}>Run Days</Text>
-          <Text style={styles.hint}>Can overlap with a strength day for a mixed session</Text>
-          <View style={styles.dayChipRow}>
-            {DAY_LABELS.map((d: DayLabel) => {
-              const on = programEdit.runDays.includes(d);
-              return (
-                <Pressable key={d} style={[styles.dayChip, on && styles.dayChipActive]} onPress={() => toggleRunDay(d)}>
-                  <Text style={[styles.dayChipText, on && styles.dayChipTextActive]}>{d[0]}</Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {s.exercises.length} {s.exercises.length === 1 ? 'exercise' : 'exercises'}
+                    {names ? ` · ${names}` : ''}
+                  </Text>
                 </Pressable>
-              );
-            })}
-          </View>
-        </View>
+                <Pressable style={styles.trash} onPress={() => setConfirm(item.id)} accessibilityRole="button" accessibilityLabel={`Delete ${item.id}`}>
+                  <TrTrashIcon size={17} color={colors.red} />
+                </Pressable>
+                <Pressable style={styles.chev} onPress={() => navigation.navigate('EditWorkout', { sessionKey: item.id })} accessibilityLabel={`Edit ${item.id}`}>
+                  <TrChevRightIcon size={16} color={colors.muted} />
+                </Pressable>
+              </View>
+            );
+          }}
+        />
 
-        {!canSave && sessionNames.length > 0 && <Text style={styles.hint}>Assign at least one session to a day to save.</Text>}
-        {canSave && droppedCount > 0 && <Text style={styles.hint}>{droppedCount} session{droppedCount === 1 ? '' : 's'} without a day won't be saved.</Text>}
-        <Pressable style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]} disabled={!canSave} onPress={handleSave}>
-          <Text style={styles.saveBtnText}>Save Program</Text>
+        <Pressable style={styles.add} onPress={addWorkout} accessibilityRole="button">
+          <TrPlusIcon size={16} color={colors.text} />
+          <Text style={styles.addText}>Add workout</Text>
         </Pressable>
       </ScrollView>
 
-      <CustomSessionExerciseSheet />
+      <ConfirmDeleteCard
+        visible={!!doomed}
+        title={`Delete "${confirm}"?`}
+        message={`${rest}Your past ${confirm} sessions stay in your history.`}
+        confirmLabel="Delete workout"
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          if (confirm) deleteSession(confirm);
+          setConfirm(null);
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 18 },
-  iconBtnRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
-  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 22 },
-  hint: { fontSize: 11, color: colors.neutral500, marginBottom: 12, fontFamily: fonts.regular },
-  splitOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 },
-  splitOptionActive: { backgroundColor: colors.text },
-  splitName: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
-  splitNameActive: { color: colors.bg },
-  splitSub: { fontSize: 11, color: colors.neutral500, marginTop: 2 },
-  splitSubActive: { color: colors.bg, opacity: 0.7 },
-  sessCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: 14 },
-  sessCardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sessCardName: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
-  sessCardMeta: { fontSize: 11, color: colors.neutral500, marginTop: 2 },
-  smallIconBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  exRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  exRowName: { flex: 1, fontSize: 12.5, color: colors.text },
-  exRowControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  miniBtn: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  miniBtnText: { fontSize: 12, color: colors.text },
-  exRowSets: { fontSize: 11.5, color: colors.neutral500, minWidth: 38, textAlign: 'center' },
-  link: { fontSize: 12.5, color: colors.accent200, marginTop: 10, fontFamily: fonts.regular },
-  newSessRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  newSessInput: { flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, fontSize: 13.5, color: colors.text, fontFamily: fonts.regular },
-  addSessBtn: { paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.divider },
-  addSessBtnText: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.text },
-  dayAssignLabel: { fontSize: 12.5, fontFamily: fonts.semiBold, color: colors.text, marginBottom: 7 },
-  dayChipRow: { flexDirection: 'row', gap: 5 },
-  dayChip: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  dayChipActive: { backgroundColor: colors.text },
-  dayChipText: { fontSize: 11.5, fontFamily: fonts.semiBold, color: colors.text },
-  dayChipTextActive: { color: colors.bg },
-  dayChipTextDisabled: { color: colors.neutral400 },
-  saveBtn: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text, borderRadius: 999, paddingVertical: 15 },
-  saveBtnDisabled: { opacity: 0.4 },
-  saveBtnText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.bg },
+  save: { height: 40, paddingHorizontal: 20, borderRadius: 20, backgroundColor: colors.text, justifyContent: 'center' },
+  saveText: { fontFamily: fonts.semiBold, fontSize: 15, color: colors.onLight },
+  scroll: { padding: 16, gap: 10, paddingBottom: 40 },
+  overline: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.6, color: colors.muted, marginTop: 8 },
+  nameBox: { flexDirection: 'row', alignItems: 'center', height: 56, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16 },
+  nameInput: { flex: 1, fontFamily: fonts.semiBold, fontSize: 20, color: colors.text, padding: 0 },
+  facts: { flexDirection: 'row', gap: 10 },
+  fact: { flex: 1, height: 52, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
+  factLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
+  factValue: { fontFamily: fonts.semiBold, fontSize: 16, color: colors.text },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  counts: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: 8 },
+  strip: { flexDirection: 'row', gap: 6 },
+  stripCol: { flex: 1, alignItems: 'center', gap: 6 },
+  stripDay: { fontFamily: fonts.semiBold, fontSize: 12, color: colors.muted },
+  tile: { width: '100%', height: 46, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  tileLift: { backgroundColor: 'rgba(34,197,94,0.12)', borderColor: 'rgba(34,197,94,0.45)' },
+  tileRun: { backgroundColor: 'rgba(59,130,246,0.14)', borderColor: 'rgba(59,130,246,0.18)' },
+  dash: { width: 14, height: 2, borderRadius: 1, backgroundColor: colors.neutral500 },
+  runDot: { position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.running },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noteDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.running },
+  noteText: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 12, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  rowBody: { flex: 1, gap: 4, paddingLeft: 4 },
+  rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowName: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 20, color: colors.text },
+  dayPill: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(34,197,94,0.16)', justifyContent: 'center' },
+  dayPillOff: { backgroundColor: colors.raised },
+  dayPillText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.green },
+  rowSub: { fontFamily: fonts.regular, fontSize: 14, color: colors.muted },
+  trash: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(248,113,113,0.14)', alignItems: 'center', justifyContent: 'center' },
+  chev: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
+  add: { height: 60, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.neutral400, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2 },
+  addText: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
 });

@@ -16,6 +16,7 @@ import { ActivityCalendarScreen } from '@/screens/tracker/ActivityCalendarScreen
 import { AccountTab } from '@/screens/tracker/AccountTab';
 import { CustomWorkoutScreen } from '@/screens/tracker/CustomWorkoutScreen';
 import { ProgramEditorScreen } from '@/screens/tracker/ProgramEditorScreen';
+import { EditWorkoutScreen } from '@/screens/tracker/EditWorkoutScreen';
 import { AnalyticsHubScreen } from '@/screens/tracker/AnalyticsHubScreen';
 import { ProgressScreen } from '@/screens/tracker/ProgressScreen';
 import { AchievementsHubScreen } from '@/screens/tracker/AchievementsHubScreen';
@@ -39,7 +40,6 @@ import { StatsEditScreen } from '@/screens/tracker/StatsEditScreen';
 import { BlockDetailScreen } from '@/screens/tracker/BlockDetailScreen';
 import { YourProgramScreen } from '@/screens/tracker/YourProgramScreen';
 import { RunProgramScreen } from '@/screens/tracker/RunProgramScreen';
-import { RepeatWorkoutScreen } from '@/screens/tracker/RepeatWorkoutScreen';
 
 const Stack = createNativeStackNavigator<TrackerStackParamList>();
 
@@ -70,6 +70,7 @@ export function TrackerNavigator() {
       <Stack.Screen name="AccountTab" component={AccountTab} />
       <Stack.Screen name="CustomWorkout" component={CustomWorkoutScreen} />
       <Stack.Screen name="ProgramEditor" component={ProgramEditorScreen} />
+      <Stack.Screen name="EditWorkout" component={EditWorkoutScreen} />
       <Stack.Screen name="AnalyticsHub" component={AnalyticsHubScreen} />
       <Stack.Screen name="Progress" component={ProgressScreen} />
       <Stack.Screen name="AchievementsHub" component={AchievementsHubScreen} />
@@ -92,7 +93,6 @@ export function TrackerNavigator() {
       <Stack.Screen name="BlockDetail" component={BlockDetailScreen} />
       <Stack.Screen name="YourProgram" component={YourProgramScreen} />
       <Stack.Screen name="RunProgram" component={RunProgramScreen} />
-      <Stack.Screen name="RepeatWorkout" component={RepeatWorkoutScreen} />
     </Stack.Navigator>
     <TrackerOverlays />
     </View>

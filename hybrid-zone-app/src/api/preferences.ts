@@ -10,7 +10,7 @@ export interface AppSettings {
   weeklyGoal?: { onboarded: boolean; includeRun: boolean; includeSteps: boolean; stepGoal: number };
   nutrition?: NutritionTarget;
   statsLayout?: { id: string; size: 'S' | 'M' | 'L' }[];
-  program?: { id: string; startedAt: number; builtWeek?: number };
+  program?: { id: string; startedAt: number; builtWeek?: number; name?: string };
   runProgram?: { id: string; startedAt: number; builtWeek?: number; goalKm?: number; weeks?: number; days?: string[] };
 }
 

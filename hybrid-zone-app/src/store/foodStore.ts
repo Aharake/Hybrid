@@ -7,6 +7,7 @@ import {
   addFoodLog,
   deleteFoodLog,
   deleteSavedFood,
+  updateFoodLog,
   getBodyWeights,
   getFoodDay,
   getFoodSummary,
@@ -19,6 +20,7 @@ import {
   type DayTotals,
   type FoodItem,
   type FoodLogEntry,
+  type FoodLogPatch,
   type Macros,
   type Meal,
   type SavedFoodRow,
@@ -60,6 +62,7 @@ interface FoodStore {
   loadSummary: (from: string, to: string) => Promise<void>;
   addEntry: (entry: NewEntry) => void;
   removeEntry: (id: string) => void;
+  updateEntry: (id: string, patch: FoodLogPatch) => void;
   setWater: (ml: number) => void;
   saveTarget: (t: NutritionTarget) => void;
   saveBody: (b: Partial<BodyDetails>) => void;
@@ -207,6 +210,23 @@ export const useFoodStore = create<FoodStore>((set, get) => ({
         set({ pending });
         writePending(pending);
       });
+  },
+
+  // Change the portion or meal of something already logged.
+  updateEntry: (id, patch) => {
+    const day = get().day;
+    set((s) => {
+      const d = s.days[day] ?? EMPTY_DAY;
+      return { days: { ...s.days, [day]: { ...d, logs: d.logs.map((l) => (l.id === id ? { ...l, ...patch } : l)) } } };
+    });
+    if (id.startsWith('local-')) {
+      // Still waiting to upload: the queued copy changes too.
+      const pending = get().pending.map((p) => (p.localId === id ? { ...p, ...patch } : p));
+      set({ pending });
+      writePending(pending);
+    } else {
+      updateFoodLog(id, patch).catch(() => {});
+    }
   },
 
   removeEntry: (id) => {

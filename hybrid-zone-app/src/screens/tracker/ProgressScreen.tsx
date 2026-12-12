@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
-import { TrChevLeftIcon } from '@/icons';
+import { TrChartIcon, TrChevLeftIcon } from '@/icons';
 import { colors, fonts, radius, typography } from '@/theme/trackerTokens';
 import { useTrackerStore } from '@/store/trackerStore';
 import { computeProgress, type ProgressRange } from '@/engine/progress';
@@ -39,7 +39,9 @@ export function ProgressScreen() {
           <TrChevLeftIcon size={16} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Progress</Text>
-        <View style={{ width: 34 }} />
+        <Pressable style={styles.iconBtnRound} onPress={() => navigation.navigate('AnalyticsHub')} accessibilityRole="button" accessibilityLabel="Search exercises">
+          <TrChartIcon size={15} color={colors.text} />
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

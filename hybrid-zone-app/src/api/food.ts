@@ -71,6 +71,10 @@ export const getFoodSummary = (from: string, to: string) => apiFetchJson<DayTota
 
 export const addFoodLog = (entry: Omit<FoodLogEntry, 'id' | 'createdAt'>) => apiFetchJson<FoodLogEntry>('/api/food-logs', { method: 'POST', body: JSON.stringify(entry) });
 
+export type FoodLogPatch = Partial<Pick<FoodLogEntry, 'meal' | 'amount' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat'>>;
+
+export const updateFoodLog = (id: string, patch: FoodLogPatch) => apiFetchJson<FoodLogEntry>(`/api/food-logs/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+
 export const deleteFoodLog = (id: string) => apiFetchJson<{ ok: true }>(`/api/food-logs/${id}`, { method: 'DELETE' });
 
 export const putWater = (day: string, ml: number) => apiFetchJson('/api/water', { method: 'PUT', body: JSON.stringify({ day, ml }) });

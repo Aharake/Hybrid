@@ -38,7 +38,7 @@ export function programIcon(p: ProgramDef, size = 20) {
 export function ChooseProgramSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
   const { meta, setMeta } = useProgramStore();
-  const { applyProgramPlan, openProgramEditor, workout, workoutLogs } = useTrackerStore();
+  const { applyProgramPlan, workout, workoutLogs } = useTrackerStore();
   const [picked, setPicked] = useState<string | null>(null);
   const current = meta?.id ?? null;
   const sel = picked ?? current;
@@ -52,7 +52,6 @@ export function ChooseProgramSheet({ visible, onClose }: { visible: boolean; onC
     if (selDef.id === 'custom') {
       setMeta('custom');
       onClose();
-      openProgramEditor();
       navigation.navigate('ProgramEditor');
       return;
     }

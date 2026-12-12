@@ -1,16 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts } from '@/theme/trackerTokens';
-import { NavWorkoutIcon, TrCheckIcon, TrPlusIcon } from '@/icons';
+import { NavWorkoutIcon, TrCheckIcon, TrChevDownIcon, TrPlusIcon } from '@/icons';
 import { Sheet } from './Sheet';
 import { PrimaryButton } from './v2';
-import { useTrackerStore, EXERCISE_POOL, MuscleGroupKey } from '@/store/trackerStore';
+import { useTrackerStore, MuscleGroupKey } from '@/store/trackerStore';
+import { EXERCISE_LIBRARY, type ExerciseTier } from '@/engine/exerciseLibrary';
 import { fmtWeightAuto } from '@/engine/units';
 
 type Group = MuscleGroupKey | 'Custom';
 interface Item {
   name: string;
   group: Group;
+  tier?: ExerciseTier; // what it needs: nothing, dumbbells or a gym (typed-in exercises have none)
+}
+
+type Equip = 'all' | ExerciseTier;
+const EQUIP_LABEL: Record<Equip, string> = { all: 'All equipment', gym: 'Gym', db: 'Dumbbells', bw: 'Bodyweight' };
+const EQUIP_ORDER: Equip[] = ['all', 'gym', 'db', 'bw'];
+type Sort = 'az' | 'recent';
+const SORT_LABEL: Record<Sort, string> = { az: 'Sort: A–Z', recent: 'Sort: Recent' };
+
+// "Barbell", "Cable", "Machine", "Dumbbell" or "Bodyweight", read from the exercise's name and what it needs.
+function equipmentOf(e: Item): string | null {
+  const n = e.name.toLowerCase();
+  if (/barbell|bench press|deadlift|squat|rack pull|skull|ez/.test(n) && e.tier === 'gym') return 'Barbell';
+  if (/cable|pulldown|pushdown|crossover|face pull/.test(n)) return 'Cable';
+  if (/machine|pec deck|leg press|leg curl|leg extension|hack/.test(n)) return 'Machine';
+  if (e.tier === 'db') return 'Dumbbell';
+  if (e.tier === 'bw') return 'Bodyweight';
+  return e.tier === 'gym' ? 'Gym' : null;
 }
 
 const FILTERS: { id: Group | 'All'; label: string }[] = [
@@ -28,17 +47,21 @@ const RECENT_SHOWN = 4;
 export function AddExerciseSheet() {
   const { addExerciseFor, addExerciseSearch, closeAddExercise, setAddExerciseSearch, sessions, addExerciseToSession, customExercises, workoutLogs, unitSystem } = useTrackerStore();
   const [filter, setFilter] = useState<Group | 'All'>('All');
+  const [equip, setEquip] = useState<Equip>('all');
+  const [sort, setSort] = useState<Sort>('az');
   const [picked, setPicked] = useState<Item[]>([]);
 
   useEffect(() => {
     if (!addExerciseFor) {
       setPicked([]);
       setFilter('All');
+      setEquip('all');
+      setSort('az');
     }
   }, [addExerciseFor]);
 
   const library = useMemo(() => {
-    const all: Item[] = (Object.keys(EXERCISE_POOL) as MuscleGroupKey[]).flatMap((group) => EXERCISE_POOL[group].map((name) => ({ name, group })));
+    const all: Item[] = (Object.keys(EXERCISE_LIBRARY) as MuscleGroupKey[]).flatMap((group) => EXERCISE_LIBRARY[group].map((e) => ({ name: e.name, group, tier: e.tier })));
     const known = new Set(all.map((e) => e.name.toLowerCase()));
     // Exercises this person typed in before — offered again so they're never retyped.
     customExercises.forEach((e) => {
@@ -66,7 +89,14 @@ export function AddExerciseSheet() {
   const already = new Set(sessions[addExerciseFor].exercises.map((e) => e.name.toLowerCase()));
   const rawQuery = (addExerciseSearch || '').trim();
   const query = rawQuery.toLowerCase();
-  const matches = library.filter((e) => !already.has(e.name.toLowerCase()) && (filter === 'All' || e.group === filter) && (!query || e.name.toLowerCase().includes(query)));
+  const lastOrder = [...lastWeights.keys()]; // most recently done first
+  const rank = (e: Item) => {
+    const i = lastOrder.indexOf(e.name.toLowerCase());
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const matches = library
+    .filter((e) => !already.has(e.name.toLowerCase()) && (filter === 'All' || e.group === filter) && (equip === 'all' || e.tier === equip) && (!query || e.name.toLowerCase().includes(query)))
+    .sort((a, b) => (sort === 'recent' ? rank(a) - rank(b) || a.name.localeCompare(b.name) : 0));
   const byName = new Map(matches.map((e) => [e.name.toLowerCase(), e]));
   const recent = [...lastWeights.keys()]
     .map((k) => byName.get(k))
@@ -108,7 +138,7 @@ export function AddExerciseSheet() {
           <Text style={styles.name} numberOfLines={1}>
             {e.name}
           </Text>
-          <Text style={styles.sub}>{[e.group === 'Custom' ? 'Your exercise' : e.group, ...(last ? [`last ${fmtWeightAuto(last, unitSystem)}`] : [])].join(' · ')}</Text>
+          <Text style={styles.sub}>{[e.group === 'Custom' ? 'Your exercise' : e.group, ...(equipmentOf(e) ? [equipmentOf(e) as string] : []), ...(last ? [`last ${fmtWeightAuto(last, unitSystem)}`] : [])].join(' · ')}</Text>
         </View>
         <View style={[styles.tick, on && styles.tickOn]}>{on ? <TrCheckIcon size={15} color={colors.bg} /> : <TrPlusIcon size={14} color={colors.text} />}</View>
       </Pressable>
@@ -139,6 +169,16 @@ export function AddExerciseSheet() {
           </Pressable>
         ))}
       </ScrollView>
+      <View style={styles.selects}>
+        <Pressable style={styles.select} onPress={() => setEquip(EQUIP_ORDER[(EQUIP_ORDER.indexOf(equip) + 1) % EQUIP_ORDER.length])} accessibilityRole="button" accessibilityLabel="Change equipment filter">
+          <Text style={styles.selectText}>{EQUIP_LABEL[equip]}</Text>
+          <TrChevDownIcon size={13} color={colors.muted} />
+        </Pressable>
+        <Pressable style={styles.select} onPress={() => setSort(sort === 'az' ? 'recent' : 'az')} accessibilityRole="button" accessibilityLabel="Change sort order">
+          <Text style={styles.selectText}>{SORT_LABEL[sort]}</Text>
+          <TrChevDownIcon size={13} color={colors.muted} />
+        </Pressable>
+      </View>
       {typed.length > 0 && <View style={{ gap: 2 }}>{typed.map(row)}</View>}
       {recent.length > 0 && !query && (
         <View style={{ gap: 2 }}>
@@ -164,6 +204,9 @@ const styles = StyleSheet.create({
   createBtn: { height: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.raised, justifyContent: 'center' },
   createText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },
   chips: { gap: 6 },
+  selects: { flexDirection: 'row', gap: 8 },
+  select: { flex: 1, height: 36, borderRadius: 12, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
+  selectText: { fontFamily: fonts.regular, fontSize: 13, color: colors.text },
   chip: { height: 32, paddingHorizontal: 13, borderRadius: 16, backgroundColor: colors.raised, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.text },
   chipText: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.text },

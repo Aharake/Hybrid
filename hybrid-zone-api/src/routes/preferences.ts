@@ -41,7 +41,7 @@ const bodySchema = z.object({
         .max(40)
         .optional(),
       // The training program picked on the Workout tab, and when it started.
-      program: z.object({ id: z.string().max(40), startedAt: z.number(), builtWeek: z.number().int().min(0).max(60).optional() }).optional(),
+      program: z.object({ id: z.string().max(40), startedAt: z.number(), builtWeek: z.number().int().min(0).max(60).optional(), name: z.string().trim().min(1).max(40).optional() }).optional(),
       // The run program picked on the Run tab (Custom also carries its distance, weeks and run days).
       runProgram: z
         .object({

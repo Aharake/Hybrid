@@ -674,6 +674,9 @@ export interface TrackerStore {
   // Arrange: new exercise order for a session / new order of the week's sessions
   // (they swap onto each other's days), and switching a session off or on.
   reorderExercises: (sessionKey: SessionKey, ids: string[]) => void;
+  deleteSession: (key: SessionKey) => void;
+  setSessionDay: (key: SessionKey, day: DayLabel | null) => void;
+  setExerciseSets: (sessionKey: SessionKey, exId: string, sets: number) => void;
   reorderSessions: (keys: SessionKey[]) => void;
   // Replace the program with a split template laid out on the given days, plus runs.
   applyProgramTemplate: (splitKey: string, liftDays: DayLabel[], runDays: DayLabel[]) => void;
@@ -711,7 +714,7 @@ export interface TrackerStore {
   // didn't sync.
   // Saves the checked-off sets (plus the unchecked ones that have reps, when includeUnchecked is set).
   finishWorkout: (opts?: { includeUnchecked?: boolean; name?: string; startedAt?: number; endedAt?: number }) => Promise<{ ok: boolean; error?: string }>;
-  restTimer: { status: 'idle' | 'running' | 'paused'; duration: number; remaining: number; cycles: number; customOpen: boolean; endsAt: number | null };
+  restTimer: { status: 'idle' | 'running' | 'paused'; duration: number; remaining: number; cycles: number; customOpen: boolean; endsAt: number | null; total?: number };
   selectRestPreset: (seconds: number) => void;
   openCustomRest: () => void;
   adjustRestTimer: (delta: number) => void;
@@ -720,6 +723,15 @@ export interface TrackerStore {
   startRestTimer: () => void;
   pauseRestTimer: () => void;
   resumeRestTimer: () => void;
+  // Start a rest by itself when a set is checked off (on by default).
+  autoRest: boolean;
+  setAutoRest: (on: boolean) => void;
+  // Rest times set for one exercise (by lower-case name); the rest use the default.
+  restByExercise: Record<string, number>;
+  restSecondsFor: (exId: string) => number;
+  // Start a rest of this length now. With an exercise name it becomes that exercise's rest
+  // time, without one it becomes the default for all of them.
+  startRestWith: (seconds: number, exerciseName?: string | null) => void;
   finishRestTimer: () => void;
   tickRestTimer: () => void;
 
@@ -792,6 +804,8 @@ export interface TrackerStore {
   startRunFromSetup: () => void;
 }
 
+const AUTO_REST_KEY = 'hyvo.autoRest.v1';
+const REST_BY_EXERCISE_KEY = 'hyvo.restByExercise.v1';
 const REST_TIMER_DEFAULT = { status: 'idle' as const, duration: 60, remaining: 60, cycles: 0, customOpen: false, endsAt: null as number | null };
 const RUN_DEFAULT = { elapsed: 0, distance: 0, intervalCount: 0, route: [] as RoutePoint[], maxSpeedKmh: 0 };
 
@@ -1005,6 +1019,18 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
           ? { restTimer: { ...s.restTimer, duration: st.restDuration, remaining: s.restTimer.status === 'idle' ? st.restDuration : s.restTimer.remaining } }
           : {}),
       }));
+    }
+
+    // Rest-timer choices kept on this phone.
+    {
+      const [auto, byExercise] = await Promise.all([SecureStore.getItemAsync(AUTO_REST_KEY).catch(() => null), SecureStore.getItemAsync(REST_BY_EXERCISE_KEY).catch(() => null)]);
+      let parsed: Record<string, number> = {};
+      try {
+        parsed = byExercise ? (JSON.parse(byExercise) as Record<string, number>) : {};
+      } catch {
+        // ignore a damaged copy
+      }
+      set({ autoRest: auto !== 'off', restByExercise: parsed });
     }
 
     set({ accountLoaded: true });
@@ -1497,9 +1523,11 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     // already running). Un-checking a set doesn't.
     if (nowDone && get().workout.active) {
       set({ lastSetAt: Date.now() });
-      const duration = get().restTimer.duration;
-      set((s) => ({ restTimer: { ...s.restTimer, status: 'running', remaining: duration, endsAt: Date.now() + duration * 1000 } }));
-      scheduleRestOver(duration).catch(() => {});
+      if (get().autoRest) {
+        const duration = get().restSecondsFor(exId);
+        set((s) => ({ restTimer: { ...s.restTimer, status: 'running', remaining: duration, total: duration, endsAt: Date.now() + duration * 1000 } }));
+        scheduleRestOver(duration).catch(() => {});
+      }
     }
   },
 
@@ -1596,6 +1624,29 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
       if (!ids.includes(e.id)) ordered.push(e);
     });
     set((s) => ({ sessions: { ...s.sessions, [sessionKey]: { ...session, exercises: ordered } } }));
+    persistProgram(get().sessions, get().runSessions);
+  },
+  // Past workouts stay in the history; only the plan loses this one.
+  deleteSession: (key) => {
+    const s = get();
+    if (!s.sessions[key] || (s.workout.active && s.activeSessionKey === key)) return;
+    const next = { ...s.sessions };
+    delete next[key];
+    set({ sessions: next, activeSessionKey: s.activeSessionKey === key ? (Object.keys(next)[0] ?? '') : s.activeSessionKey });
+    persistProgram(get().sessions, get().runSessions);
+  },
+  // null takes it off the schedule (it stays in the list, with no day).
+  setSessionDay: (key, day) => {
+    const session = get().sessions[key];
+    if (!session) return;
+    set((s) => ({ sessions: sortSessionsByDay({ ...s.sessions, [key]: { ...session, day: day ? DAY_FULL_MAP[day] : 'Unscheduled' } }) }));
+    persistProgram(get().sessions, get().runSessions);
+  },
+  setExerciseSets: (sessionKey, exId, sets) => {
+    const session = get().sessions[sessionKey];
+    if (!session) return;
+    const exercises = session.exercises.map((e) => (e.id === exId ? { ...e, sets: Math.max(1, Math.min(10, Math.round(sets))) } : e));
+    set((s) => ({ sessions: { ...s.sessions, [sessionKey]: { ...session, exercises } } }));
     persistProgram(get().sessions, get().runSessions);
   },
   reorderSessions: (keys) => {
@@ -1910,6 +1961,29 @@ export const useTrackerStore = create<TrackerStore>((set, get) => ({
     }
   },
   restTimer: { ...REST_TIMER_DEFAULT },
+  autoRest: true,
+  setAutoRest: (on) => {
+    set({ autoRest: on });
+    SecureStore.setItemAsync(AUTO_REST_KEY, on ? 'on' : 'off').catch(() => {});
+  },
+  restByExercise: {},
+  restSecondsFor: (exId) => {
+    const name = get().findExerciseById(exId)?.name.toLowerCase();
+    return (name ? get().restByExercise[name] : undefined) ?? get().restTimer.duration;
+  },
+  startRestWith: (seconds, exerciseName) => {
+    const d = Math.max(15, Math.min(900, Math.round(seconds)));
+    if (exerciseName) {
+      const next = { ...get().restByExercise, [exerciseName.toLowerCase()]: d };
+      set({ restByExercise: next });
+      SecureStore.setItemAsync(REST_BY_EXERCISE_KEY, JSON.stringify(next)).catch(() => {});
+    } else {
+      set((s) => ({ restTimer: { ...s.restTimer, duration: d } }));
+      persistSettings({ restDuration: d });
+    }
+    set((s) => ({ restTimer: { ...s.restTimer, status: 'running', remaining: d, total: d, endsAt: Date.now() + d * 1000 } }));
+    scheduleRestOver(d).catch(() => {});
+  },
   selectRestPreset: (seconds) => {
     if (get().restTimer.status === 'running') return; // change duration only when idle/paused
     set((s) => ({ restTimer: { ...s.restTimer, duration: seconds, remaining: seconds, customOpen: false } }));

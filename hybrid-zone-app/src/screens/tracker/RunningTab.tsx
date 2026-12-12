@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   seeAll: { fontFamily: fonts.medium, fontSize: 14, color: colors.muted },
   pageTitle: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 37, letterSpacing: -1, color: colors.text, paddingHorizontal: 4 },
   screen: { flex: 1, backgroundColor: colors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 118, gap: 22 },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 12 },
   heroCard: { borderRadius: 26, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   heroBody: { padding: 16, gap: 12 },
   heroPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.raised, borderRadius: 999, height: 28, paddingHorizontal: 12 },

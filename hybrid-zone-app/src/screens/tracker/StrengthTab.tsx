@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { AddSetSheet } from '@/components/tracker/AddSetSheet';
 import { Sheet } from '@/components/tracker/Sheet';
+import { RepeatWorkoutSheet } from '@/components/tracker/RepeatWorkoutSheet';
 import { ChooseProgramSheet, programIcon } from '@/components/tracker/ChooseProgramSheet';
 import { Glow } from '@/components/tracker/Glow';
 import { PageTitleParts, RoundButton, card } from '@/components/tracker/v2';
@@ -23,9 +24,10 @@ import type { TrackerStackParamList } from '@/navigation/trackerTypes';
 // ways to start an empty workout or repeat a past one.
 export function StrengthTab() {
   const navigation = useNavigation<NativeStackNavigationProp<TrackerStackParamList>>();
-  const { sessions, workoutLogs, workout, activeSessionKey, setActiveSessionKey, startWorkout } = useTrackerStore();
+  const { sessions, workoutLogs, workout, activeSessionKey, setActiveSessionKey, startWorkout, setActivityFilter } = useTrackerStore();
   const program = useProgramInfo();
   const [changeOpen, setChangeOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [swapKey, setSwapKey] = useState<SessionKey | null>(null);
   // The three lifts that have gained the most (last 90 days, else all time).
@@ -69,8 +71,15 @@ export function StrengthTab() {
             </>
           }
           right={
-            <RoundButton label="Progress and analytics" onPress={() => navigation.navigate('AnalyticsHub')}>
-              <TrChartIcon size={18} color={colors.text} />
+            <RoundButton
+              label="Workout history"
+              onPress={() => {
+                setActivityFilter('type', 'strength');
+                setActivityFilter('range', 'all');
+                navigation.navigate('AllActivities');
+              }}
+            >
+              <TrHistoryIcon size={18} color={colors.text} />
             </RoundButton>
           }
         />
@@ -122,9 +131,13 @@ export function StrengthTab() {
                 <View style={styles.todayDot} />
                 <Text style={styles.todayBadgeText}>TODAY</Text>
               </View>
-              <Pressable onPress={() => setSwapOpen(true)} hitSlop={8} accessibilityRole="button">
-                <Text style={styles.swap}>Swap day</Text>
-              </Pressable>
+              {resuming ? (
+                <Text style={styles.inProgress}>In progress</Text>
+              ) : (
+                <Pressable onPress={() => setSwapOpen(true)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.swap}>Swap day</Text>
+                </Pressable>
+              )}
             </View>
             <Text style={styles.todayTitle}>{todayKey}</Text>
             <Text style={styles.todayMeta}>
@@ -174,7 +187,7 @@ export function StrengthTab() {
             <Text style={styles.quickTitle}>Empty workout</Text>
             <Text style={styles.quickSub}>Start blank and log as you go</Text>
           </Pressable>
-          <Pressable style={[card, styles.quick]} onPress={() => navigation.navigate('RepeatWorkout')} accessibilityRole="button">
+          <Pressable style={[card, styles.quick]} onPress={() => setRepeatOpen(true)} accessibilityRole="button">
             <View style={styles.quickIco}>
               <TrHistoryIcon size={16} color={colors.text} />
             </View>
@@ -209,6 +222,7 @@ export function StrengthTab() {
       <TrackerTabBar active="StrengthTab" />
       <AddSetSheet />
       <ChooseProgramSheet visible={changeOpen} onClose={() => setChangeOpen(false)} />
+      <RepeatWorkoutSheet visible={repeatOpen} onClose={() => setRepeatOpen(false)} />
       <Sheet visible={swapOpen} onClose={() => setSwapOpen(false)} title="Swap today's workout" zIndex={60}>
         <Text style={styles.sheetLead}>Do another session from this week today. Your schedule doesn't change.</Text>
         {Object.keys(live).map((k) => {
@@ -238,6 +252,7 @@ export function StrengthTab() {
 }
 
 const styles = StyleSheet.create({
+  inProgress: { fontFamily: fonts.semiBold, fontSize: 13, color: '#16a34a' },
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 12 },
   program: { padding: 18, gap: 14, borderRadius: 28, overflow: 'hidden' },

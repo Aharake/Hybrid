@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 import { MacroChip, MacroIcon, type MacroKind } from '@/components/tracker/MacroBits';
+import { EditEntrySheet } from '@/components/tracker/EditEntrySheet';
+import type { FoodLogEntry } from '@/api/food';
 import { TrackerTabBar } from '@/components/tracker/TrackerTabBar';
 import { Bar, Overline, PageTitle, Ring, RoundButton, SecondaryButton, card } from '@/components/tracker/v2';
 import { TrChevLeftIcon, TrChevRightIcon, TrFlameIcon, TrMonthIcon, TrPlusIcon, TrTrashIcon, TargetIcon } from '@/icons';
@@ -35,6 +37,7 @@ export function FoodTab() {
   const { day, days, target, ensure, shiftDay, setDay, removeEntry, setWater, totalsFor } = useFoodStore();
   const burned = useHealthStore((s) => s.snapshot?.activeCalories ?? null);
   const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<FoodLogEntry | null>(null);
 
   useEffect(() => {
     ensure().catch(() => {});
@@ -208,31 +211,25 @@ export function FoodTab() {
                   )}
                   overshootRight={false}
                 >
-                  <Pressable style={[card, styles.foodRow]} onLongPress={() => confirmDelete(e.id, e.name)}>
-                    <View style={styles.thumb}>
-                      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-                        <Path d="M3 11h18a9 9 0 01-18 0zM8 8c0-2 1-3 2-3M12 8c0-2.5 1-4 2.5-4" />
-                      </Svg>
-                    </View>
-                    <View style={{ flex: 1, gap: 5 }}>
-                      <View style={styles.foodTop}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>
+                  <Pressable style={[card, styles.foodRow]} onPress={() => setEditing(e)} onLongPress={() => confirmDelete(e.id, e.name)} accessibilityRole="button" accessibilityHint="Change the portion">
+                    <View style={styles.foodTop}>
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={styles.foodName} numberOfLines={1}>
                           {e.name}
                         </Text>
-                        <Text style={styles.foodTime}>{new Date(e.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
-                      </View>
-                      <View style={styles.kcalLine}>
-                        <TrFlameIcon size={13} color={colors.text} />
-                        <Text style={styles.kcal}>{fmt(e.kcal)} kcal</Text>
                         <Text style={styles.foodMeta} numberOfLines={1}>
-                          · {e.amount}
+                          {e.amount} · {new Date(e.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                         </Text>
                       </View>
-                      <View style={styles.macroLine}>
-                        <MacroChip kind="protein" g={e.protein} />
-                        <MacroChip kind="carbs" g={e.carbs} />
-                        <MacroChip kind="fat" g={e.fat} />
-                      </View>
+                      <Text style={styles.foodKcal}>
+                        {fmt(e.kcal)}
+                        <Text style={styles.foodKcalUnit}> kcal</Text>
+                      </Text>
+                    </View>
+                    <View style={styles.macroLine}>
+                      <MacroChip kind="protein" g={e.protein} />
+                      <MacroChip kind="carbs" g={e.carbs} />
+                      <MacroChip kind="fat" g={e.fat} />
                     </View>
                   </Pressable>
                 </Swipeable>
@@ -242,6 +239,7 @@ export function FoodTab() {
           </View>
         )}
       </ScrollView>
+      <EditEntrySheet entry={editing} onClose={() => setEditing(null)} />
       <TrackerTabBar active="FoodTab" />
     </SafeAreaView>
   );
@@ -306,13 +304,15 @@ const styles = StyleSheet.create({
   mealHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
   mealName: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
   mealKcal: { fontFamily: fonts.medium, fontSize: 13, color: colors.muted },
-  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 22 },
-  thumb: { width: 64, height: 64, borderRadius: 16, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  foodTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  foodRow: { padding: 16, gap: 12, borderRadius: 24 },
+  foodName: { fontFamily: fonts.semiBold, fontSize: 17, color: colors.text },
+  foodKcal: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
+  foodKcalUnit: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted },
+  foodTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   foodTime: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   kcalLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   kcal: { fontFamily: fonts.semiBold, fontSize: 14, color: colors.text },
-  foodMeta: { flex: 1, fontFamily: fonts.regular, fontSize: 12, color: colors.subtle },
-  macroLine: { flexDirection: 'row', gap: 12 },
+  foodMeta: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted },
+  macroLine: { flexDirection: 'row', gap: 16 },
   swipeDel: { width: 64, marginLeft: 8, borderRadius: 22, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
 });

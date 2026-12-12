@@ -551,7 +551,7 @@ struct QuickStartView: View {
 struct SnapshotWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoSnapshot", provider: Provider()) { e in
-      SnapshotView(data: e.data).containerBackground(H.bg, for: .widget)
+      SnapshotView(data: e.data).widgetURL(URL(string: "hyvo://stats")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Weekly snapshot")
     .description("This week compared with last week.")
@@ -562,7 +562,7 @@ struct SnapshotWidget: Widget {
 struct StreakWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoStreak", provider: Provider()) { e in
-      StreakView(data: e.data).containerBackground(H.bg, for: .widget)
+      StreakView(data: e.data).widgetURL(URL(string: "hyvo://home")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Streak")
     .description("Days in a row you've opened Hyvo.")
@@ -584,7 +584,7 @@ struct QuickStartWidget: Widget {
 struct Last7Widget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoLast7", provider: Provider()) { e in
-      Last7View(data: e.data).containerBackground(H.bg, for: .widget)
+      Last7View(data: e.data).widgetURL(URL(string: "hyvo://calendar")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Last 7 days")
     .description("Days you trained this past week.")
@@ -595,7 +595,7 @@ struct Last7Widget: Widget {
 struct MonthWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoMonth", provider: Provider()) { e in
-      MonthView(data: e.data).containerBackground(H.bg, for: .widget)
+      MonthView(data: e.data).widgetURL(URL(string: "hyvo://calendar")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Month")
     .description("This month's workouts and runs.")
@@ -606,7 +606,7 @@ struct MonthWidget: Widget {
 struct FoodSmallWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoFoodSmall", provider: Provider()) { e in
-      FoodSmallView(data: e.data).containerBackground(H.bg, for: .widget)
+      FoodSmallView(data: e.data).widgetURL(URL(string: "hyvo://fuel")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Calories left")
     .description("Calories left today.")
@@ -617,7 +617,7 @@ struct FoodSmallWidget: Widget {
 struct FoodMediumWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoFoodMedium", provider: Provider()) { e in
-      FoodMediumView(data: e.data).containerBackground(H.bg, for: .widget)
+      FoodMediumView(data: e.data).widgetURL(URL(string: "hyvo://fuel")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Food today")
     .description("Calories, macros and water today.")
@@ -628,7 +628,7 @@ struct FoodMediumWidget: Widget {
 struct StatsSmallWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoStatsSmall", provider: Provider()) { e in
-      StatsSmallView(data: e.data).containerBackground(H.bg, for: .widget)
+      StatsSmallView(data: e.data).widgetURL(URL(string: "hyvo://stats")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("This week")
     .description("Sessions done this week.")
@@ -639,7 +639,7 @@ struct StatsSmallWidget: Widget {
 struct StatsMediumWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HyvoStatsMedium", provider: Provider()) { e in
-      StatsMediumView(data: e.data).containerBackground(H.bg, for: .widget)
+      StatsMediumView(data: e.data).widgetURL(URL(string: "hyvo://stats")).containerBackground(H.bg, for: .widget)
     }
     .configurationDisplayName("Stats")
     .description("Training volume and health this week.")

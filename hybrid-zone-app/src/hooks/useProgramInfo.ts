@@ -8,7 +8,7 @@ import { PROGRAM_DATA } from '@/engine/programData';
 
 const WEEK = 7 * 86_400_000;
 
-type Meta = { id: string; startedAt: number; builtWeek?: number };
+type Meta = { id: string; startedAt: number; builtWeek?: number; name?: string };
 
 // The program picked on Workout → Change, when it started and which week was last laid
 // into the schedule (account preferences).
@@ -107,7 +107,7 @@ export function useProgramInfo(): ProgramInfo {
   const runs = Object.keys(runSessions).length;
   return {
     def,
-    name: def?.name ?? 'Your program',
+    name: meta?.name?.trim() || def?.name || 'Your program',
     week,
     weeks,
     lifts,
